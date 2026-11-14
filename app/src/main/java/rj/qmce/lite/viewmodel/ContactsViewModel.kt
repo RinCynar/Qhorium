@@ -645,7 +645,9 @@ class ContactsViewModel : ViewModel() {
                 }
                 Log.w(TAG, "load groups timed out")
             } else {
-                _groups.value = groups
+                if (_groups.value != groups) {
+                    _groups.value = groups
+                }
                 if (groups.isEmpty()) {
                     _groupsError.value = "暂无群聊"
                 }
@@ -830,7 +832,10 @@ class ContactsViewModel : ViewModel() {
 
     private fun publishCategories(categories: List<UiCategory>) {
         rawCategories = categories
-        _categories.value = applySort(rawCategories, sortMode)
+        val sorted = applySort(rawCategories, sortMode)
+        if (_categories.value != sorted) {
+            _categories.value = sorted
+        }
         persistContactsSnapshot()
     }
 

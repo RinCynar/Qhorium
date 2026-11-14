@@ -645,13 +645,9 @@ private fun ContactAvatar(
 ) {
     val scheme = MaterialTheme.colorScheme
     var remoteIndex by remember(localAvatar, remoteAvatarUrls) { mutableIntStateOf(0) }
+    var hasError by remember(localAvatar, remoteAvatarUrls) { mutableStateOf(false) }
     val model = localAvatar ?: remoteAvatarUrls.getOrNull(remoteIndex)
-    Text(
-        text = fallbackText,
-        style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.Bold,
-        color = scheme.primary,
-    )
-    if (model != null) {
+    if (model != null && !hasError) {
         val context = androidx.compose.ui.platform.LocalContext.current
         val request = remember(model) {
             AvatarUtils.buildAvatarImageRequest(context, model)
@@ -664,8 +660,18 @@ private fun ContactAvatar(
                 .clip(CircleShape),
             contentScale = androidx.compose.ui.layout.ContentScale.Crop,
             onError = {
-                if (localAvatar == null && remoteIndex < remoteAvatarUrls.lastIndex) remoteIndex++
+                if (localAvatar == null && remoteIndex < remoteAvatarUrls.lastIndex) {
+                    remoteIndex++
+                } else {
+                    hasError = true
+                }
             },
+        )
+    } else {
+        Text(
+            text = fallbackText,
+            style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.Bold,
+            color = scheme.primary,
         )
     }
 }

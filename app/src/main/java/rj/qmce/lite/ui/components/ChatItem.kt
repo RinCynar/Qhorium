@@ -71,14 +71,17 @@ fun ChatItem(
         (contact.shieldFlag != 0L && contact.shieldFlag != 1L)
     val unreadCount = contact.unreadCnt.coerceAtLeast(0L)
 
-    val name = remember(contact.chatType, contact.peerName, contact.remark, contact.memberName, contact.id) {
+    val effectiveId = contact.id?.takeIf { it.isNotBlank() }
+        ?: (if (contact.peerUin > 0L) contact.peerUin.toString() else contact.peerUid.orEmpty())
+
+    val name = remember(contact.chatType, contact.peerName, contact.remark, contact.memberName, effectiveId) {
         if (isGroup) {
-            contact.peerName?.takeIf { it.isNotBlank() } ?: contact.id ?: "未知群"
+            contact.peerName?.takeIf { it.isNotBlank() } ?: effectiveId.ifBlank { "未知群" }
         } else {
             contact.remark?.takeIf { it.isNotBlank() }
                 ?: contact.peerName?.takeIf { it.isNotBlank() }
                 ?: contact.memberName?.takeIf { it.isNotBlank() }
-                ?: contact.id ?: "未知"
+                ?: effectiveId.ifBlank { "未知" }
         }
     }
 
@@ -94,12 +97,12 @@ fun ChatItem(
         formatTime(contact.msgTime)
     }
 
-    val avatarModel = remember(contact.chatType, contact.id, contact.avatarPath, contact.avatarUrl) {
+    val avatarModel = remember(contact.chatType, effectiveId, contact.avatarPath, contact.avatarUrl) {
         val file = AvatarUtils.resolveLocalAvatarFile(contact.avatarPath)
         when {
             file != null -> file
             !contact.avatarUrl.isNullOrBlank() -> contact.avatarUrl
-            else -> AvatarUtils.fallbackAvatarUrl(contact.id.orEmpty(), isGroup)
+            else -> AvatarUtils.fallbackAvatarUrl(effectiveId, isGroup)
         }
     }
 

@@ -696,7 +696,12 @@ class QZoneViewModel : ViewModel() {
             items.distinctBy { it.feedId.ifBlank { "${it.uin}:${it.time}:${it.content}" } }
         if (distinctItems.isNotEmpty()) {
             lastSubmittedFingerprint = currentFingerprint
-            _feeds.value = distinctItems
+            val currentList = _feeds.value
+            if (currentList.isEmpty() || !areFeedListsEqual(currentList, distinctItems)) {
+                _feeds.value = distinctItems
+            } else {
+                Log.d(TAG, "processFeeds: content identical to current feeds (${distinctItems.size}), skipping state emission to prevent reload flicker")
+            }
             // Real feeds arrived (initial load, retry, or late observer event) — the
             // empty-refresh retry budget no longer applies.
             synchronized(emptyRetryLock) { emptyRefreshAttempts = 0 }
@@ -724,6 +729,30 @@ class QZoneViewModel : ViewModel() {
 
     private fun isCurrentFeedLoad(generation: Long): Boolean = synchronized(feedLoadLock) {
         feedLoadGeneration == generation
+    }
+
+    private fun areFeedListsEqual(old: List<FeedItem>, new: List<FeedItem>): Boolean {
+        if (old === new) return true
+        if (old.size != new.size) return false
+        for (i in old.indices) {
+            val o = old[i]
+            val n = new[i]
+            if (o.feedId != n.feedId ||
+                o.uin != n.uin ||
+                o.nick != n.nick ||
+                o.content != n.content ||
+                o.time != n.time ||
+                o.likeCount != n.likeCount ||
+                o.commentCount != n.commentCount ||
+                o.isLiked != n.isLiked ||
+                o.picUrls != n.picUrls ||
+                o.videoUrl != n.videoUrl ||
+                o.forward != n.forward
+            ) {
+                return false
+            }
+        }
+        return true
     }
 
     private fun feedFingerprint(list: List<BusinessFeedData>): String =

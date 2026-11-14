@@ -23,8 +23,8 @@ android {
         applicationId = "top.rincynar.qhr"
         minSdk = 23
         targetSdk = 37
-        versionCode = 52
-        versionName = "0.1.0"
+        versionCode = 53
+        versionName = "0.1.1"
         multiDexEnabled = true
         ndk {
             //noinspection ChromeOsAbiSupport

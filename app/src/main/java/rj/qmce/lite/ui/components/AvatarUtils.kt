@@ -41,12 +41,20 @@ object AvatarUtils {
     /**
      * Builds standard optimized Coil ImageRequest for Wear OS avatars:
      * limits decoding size to 96x96 to save RAM on low-tier Wear devices,
+     * binds static memory and disk cache keys to prevent reload flicker during SWR refreshes,
      * enables memory and disk cache, disables crossfade to save GPU layers on Wear.
      */
     fun buildAvatarImageRequest(context: Context, model: Any): ImageRequest {
+        val cacheKey = when (model) {
+            is File -> model.absolutePath
+            is String -> model
+            else -> model.toString()
+        }
         return ImageRequest.Builder(context)
             .data(model)
             .size(96, 96)
+            .memoryCacheKey(cacheKey)
+            .diskCacheKey(cacheKey)
             .memoryCachePolicy(CachePolicy.ENABLED)
             .diskCachePolicy(CachePolicy.ENABLED)
             .networkCachePolicy(CachePolicy.ENABLED)
@@ -56,12 +64,20 @@ object AvatarUtils {
 
     /**
      * Builds standard optimized Coil ImageRequest for Wear OS feeds/dynamic images:
-     * strictly limits decoding resolution to 360x360 to avoid OOM from full 4K phone photos.
+     * strictly limits decoding resolution to 360x360 to avoid OOM from full 4K phone photos,
+     * binds static memory and disk cache keys to prevent reload flicker during SWR refreshes.
      */
     fun buildFeedImageRequest(context: Context, model: Any): ImageRequest {
+        val cacheKey = when (model) {
+            is File -> model.absolutePath
+            is String -> model
+            else -> model.toString()
+        }
         return ImageRequest.Builder(context)
             .data(model)
             .size(360, 360)
+            .memoryCacheKey(cacheKey)
+            .diskCacheKey(cacheKey)
             .memoryCachePolicy(CachePolicy.ENABLED)
             .diskCachePolicy(CachePolicy.ENABLED)
             .networkCachePolicy(CachePolicy.ENABLED)

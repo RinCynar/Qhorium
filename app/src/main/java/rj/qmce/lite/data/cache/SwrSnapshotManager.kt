@@ -55,12 +55,17 @@ object SwrSnapshotManager {
             val array = JSONArray()
             contacts.take(MAX_CHAT_SNAPSHOT_SIZE).forEach { info ->
                 val obj = JSONObject()
+                val effId = info.id.orEmpty().ifBlank {
+                    if (info.peerUin > 0L) info.peerUin.toString() else info.peerUid.orEmpty()
+                }
+                obj.put("id", effId)
                 obj.put("contactId", info.contactId)
                 obj.put("peerUid", info.peerUid.orEmpty())
                 obj.put("peerUin", info.peerUin)
                 obj.put("chatType", info.chatType)
                 obj.put("peerName", info.peerName.orEmpty())
                 obj.put("remark", info.remark.orEmpty())
+                obj.put("memberName", info.memberName.orEmpty())
                 obj.put("avatarPath", info.avatarPath.orEmpty())
                 obj.put("avatarUrl", info.avatarUrl.orEmpty())
                 val abs = info.abstractContent?.joinToString("") { it.content ?: "" }.orEmpty()
@@ -68,7 +73,8 @@ object SwrSnapshotManager {
                 obj.put("msgTime", info.msgTime)
                 obj.put("msgSeq", info.msgSeq)
                 obj.put("unreadCnt", info.unreadCnt)
-                obj.put("topFlag", info.topFlag)
+                obj.put("topFlag", info.topFlag.toInt())
+                obj.put("shieldFlag", info.shieldFlag)
                 obj.put("isMsgDisturb", info.isMsgDisturb)
                 array.put(obj)
             }
@@ -92,18 +98,21 @@ object SwrSnapshotManager {
             for (i in 0 until array.length()) {
                 val obj = array.optJSONObject(i) ?: continue
                 val info = RecentContactInfo().apply {
+                    id = obj.optString("id")
                     contactId = obj.optLong("contactId")
                     peerUid = obj.optString("peerUid")
                     peerUin = obj.optLong("peerUin")
                     chatType = obj.optInt("chatType")
                     peerName = obj.optString("peerName")
                     remark = obj.optString("remark")
+                    memberName = obj.optString("memberName")
                     avatarPath = obj.optString("avatarPath")
                     avatarUrl = obj.optString("avatarUrl")
                     msgTime = obj.optLong("msgTime")
                     msgSeq = obj.optLong("msgSeq")
                     unreadCnt = obj.optLong("unreadCnt")
                     topFlag = obj.optInt("topFlag").toByte()
+                    shieldFlag = obj.optLong("shieldFlag")
                     isMsgDisturb = obj.optBoolean("isMsgDisturb")
                     val abs = obj.optString("abstractText")
                     if (abs.isNotEmpty()) {

@@ -353,8 +353,11 @@ private fun FeedPreviewCard(
                     .background(scheme.surfaceContainerHigh),
                 contentAlignment = Alignment.Center,
             ) {
+                val avatarRequest = remember(avatarUrl) {
+                    AvatarUtils.buildAvatarImageRequest(context, avatarUrl)
+                }
                 AsyncImage(
-                    model = AvatarUtils.buildAvatarImageRequest(context, avatarUrl),
+                    model = avatarRequest,
                     contentDescription = null,
                     modifier = Modifier.fillMaxSize(),
                     contentScale = ContentScale.Crop,
@@ -386,8 +389,11 @@ private fun FeedPreviewCard(
                                 .clip(RoundedCornerShape(6.dp))
                                 .background(scheme.surfaceContainerHigh)
                         ) {
+                            val feedImageRequest = remember(url) {
+                                AvatarUtils.buildFeedImageRequest(context, url)
+                            }
                             AsyncImage(
-                                model = AvatarUtils.buildFeedImageRequest(context, url),
+                                model = feedImageRequest,
                                 contentDescription = "动态图片",
                                 modifier = Modifier.fillMaxSize(),
                                 contentScale = ContentScale.Crop,

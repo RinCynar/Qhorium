@@ -376,7 +376,10 @@ class ChatListViewModel : ViewModel() {
         for (i in a.indices) {
             val x = a[i]
             val y = b[i]
+            val xEffId = x.id.orEmpty().ifBlank { if (x.peerUin > 0L) x.peerUin.toString() else x.peerUid.orEmpty() }
+            val yEffId = y.id.orEmpty().ifBlank { if (y.peerUin > 0L) y.peerUin.toString() else y.peerUid.orEmpty() }
             if (x.contactId != y.contactId ||
+                xEffId != yEffId ||
                 x.msgTime != y.msgTime ||
                 x.unreadCnt != y.unreadCnt ||
                 x.topFlag != y.topFlag ||
@@ -385,6 +388,8 @@ class ChatListViewModel : ViewModel() {
                 x.memberName != y.memberName ||
                 x.shieldFlag != y.shieldFlag ||
                 x.isMsgDisturb != y.isMsgDisturb ||
+                x.avatarPath != y.avatarPath ||
+                x.avatarUrl != y.avatarUrl ||
                 !areAbstractsEquivalent(x.abstractContent, y.abstractContent)
             ) {
                 return false
