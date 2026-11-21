@@ -1,0 +1,4 @@
+<resources>
+    <string name="settings_light_theme">浅色主题</string>
+    <string name="settings_theme_description">切换深色和浅色主题</string>
+</resources>

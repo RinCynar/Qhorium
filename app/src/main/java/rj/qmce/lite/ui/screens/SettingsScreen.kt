@@ -174,6 +174,20 @@ fun AppearanceSettingsScreen(
                     modifier = Modifier.transformedHeight(this, transformationSpec),
                 )
             }
+            item(key = "appearance-theme") {
+                SettingsSwitch(
+                    checked = !settings.darkTheme,
+                    onCheckedChange = { settingsVm.setDarkTheme(!it) },
+                    label = androidx.compose.ui.platform.LocalContext.current.getString(
+                        rj.qmce.lite.R.string.settings_light_theme,
+                    ),
+                    secondaryLabel = androidx.compose.ui.platform.LocalContext.current.getString(
+                        rj.qmce.lite.R.string.settings_theme_description,
+                    ),
+                    transformation = SurfaceTransformation(transformationSpec),
+                    modifier = Modifier.transformedHeight(this, transformationSpec),
+                )
+            }
             item(key = "sec-status") {
                 SettingsSubHeader(
                     text = "状态栏",

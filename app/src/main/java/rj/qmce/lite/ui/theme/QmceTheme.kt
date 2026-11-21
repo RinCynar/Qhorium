@@ -1,7 +1,6 @@
 package rj.qmce.lite.ui.theme
 
 import androidx.activity.compose.BackHandler
-import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
@@ -22,7 +21,7 @@ fun QmceTheme(
     fontScale: Float = 1.05f,
     edgeSafeAreaEnabled: Boolean = true,
     edgeSafeAreaScale: Float = 1.0f,
-    darkTheme: Boolean = isSystemInDarkTheme(),
+    darkTheme: Boolean = true,
     content: @Composable () -> Unit,
 ) {
     val context = LocalContext.current

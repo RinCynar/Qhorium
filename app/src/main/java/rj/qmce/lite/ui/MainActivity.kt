@@ -359,6 +359,7 @@ private fun WearApp() {
             autoScale = settings.autoScale,
             manualScale = settings.manualScale,
             fontScale = settings.fontScale,
+            darkTheme = settings.darkTheme,
             edgeSafeAreaEnabled = settings.edgeSafeAreaEnabled,
             edgeSafeAreaScale = settings.edgeSafeAreaScale,
         ) {
@@ -430,6 +431,7 @@ private fun WearApp() {
         autoScale = settings.autoScale,
         manualScale = settings.manualScale,
         fontScale = settings.fontScale,
+        darkTheme = settings.darkTheme,
         edgeSafeAreaEnabled = settings.edgeSafeAreaEnabled,
         edgeSafeAreaScale = settings.edgeSafeAreaScale,
     ) {

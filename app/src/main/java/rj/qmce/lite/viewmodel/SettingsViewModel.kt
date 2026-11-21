@@ -20,6 +20,7 @@ class SettingsViewModel(application: Application) : AndroidViewModel(application
         val autoScale: Boolean = false,
         val manualScale: Float = DEFAULT_MANUAL_SCALE,
         val fontScale: Float = DEFAULT_FONT_SCALE,
+        val darkTheme: Boolean = true,
         val edgeSafeAreaEnabled: Boolean = true,
         val edgeSafeAreaScale: Float = DEFAULT_EDGE_SAFE_SCALE,
         val contactsSortMode: String = DEFAULT_CONTACTS_SORT_MODE,
@@ -71,6 +72,7 @@ class SettingsViewModel(application: Application) : AndroidViewModel(application
             autoScale = autoScale,
             manualScale = manualScale.coerceIn(MIN_MANUAL_SCALE, MAX_MANUAL_SCALE),
             fontScale = fontScale.coerceIn(MIN_FONT_SCALE, MAX_FONT_SCALE),
+            darkTheme = preferences.getBoolean(KEY_DARK_THEME, true),
             edgeSafeAreaEnabled = preferences.getBoolean(KEY_EDGE_SAFE_AREA_ENABLED, true),
             edgeSafeAreaScale = preferences.getFloat(KEY_EDGE_SAFE_AREA_SCALE, DEFAULT_EDGE_SAFE_SCALE)
                 .coerceIn(MIN_EDGE_SAFE_SCALE, MAX_EDGE_SAFE_SCALE),
@@ -103,6 +105,7 @@ class SettingsViewModel(application: Application) : AndroidViewModel(application
         update { it.copy(manualScale = scale.coerceIn(MIN_MANUAL_SCALE, MAX_MANUAL_SCALE)) }
     fun setFontScale(scale: Float) =
         update { it.copy(fontScale = scale.coerceIn(MIN_FONT_SCALE, MAX_FONT_SCALE)) }
+    fun setDarkTheme(enabled: Boolean) = update { it.copy(darkTheme = enabled) }
     fun setEdgeSafeAreaEnabled(enabled: Boolean) = update { it.copy(edgeSafeAreaEnabled = enabled) }
     fun setEdgeSafeAreaScale(scale: Float) =
         update { it.copy(edgeSafeAreaScale = scale.coerceIn(MIN_EDGE_SAFE_SCALE, MAX_EDGE_SAFE_SCALE)) }
@@ -143,6 +146,7 @@ class SettingsViewModel(application: Application) : AndroidViewModel(application
                 .putBoolean(KEY_AUTO_SCALE, updated.autoScale)
                 .putFloat(KEY_MANUAL_SCALE, updated.manualScale)
                 .putFloat(KEY_FONT_SCALE, updated.fontScale)
+                .putBoolean(KEY_DARK_THEME, updated.darkTheme)
                 .putBoolean(KEY_EDGE_SAFE_AREA_ENABLED, updated.edgeSafeAreaEnabled)
                 .putFloat(KEY_EDGE_SAFE_AREA_SCALE, updated.edgeSafeAreaScale)
                 .putString(KEY_CONTACTS_SORT_MODE, updated.contactsSortMode)
@@ -171,6 +175,7 @@ class SettingsViewModel(application: Application) : AndroidViewModel(application
         private const val KEY_AUTO_SCALE = "auto_scale"
         private const val KEY_MANUAL_SCALE = "manual_scale"
         private const val KEY_FONT_SCALE = "font_scale"
+        private const val KEY_DARK_THEME = "dark_theme"
         const val KEY_EDGE_SAFE_AREA_ENABLED = "edge_safe_area_enabled"
         const val KEY_EDGE_SAFE_AREA_SCALE = "edge_safe_area_scale"
         const val KEY_CONTACTS_SORT_MODE = "contacts_sort_mode"

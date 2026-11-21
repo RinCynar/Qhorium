@@ -1,0 +1,4 @@
+<resources>
+    <string name="settings_light_theme">Light theme</string>
+    <string name="settings_theme_description">Switch between dark and light</string>
+</resources>
