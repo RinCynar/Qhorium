@@ -1,4 +1,8 @@
 <resources>
     <string name="settings_theme_dark">ダーク</string>
     <string name="settings_theme_light">ライト</string>
+    <string name="language_system">システムに従う</string>
+    <string name="language_chinese">簡体字中国語</string>
+    <string name="language_english">英語</string>
+    <string name="language_japanese">日本語</string>
 </resources>

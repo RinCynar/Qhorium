@@ -21,6 +21,7 @@ class SettingsViewModel(application: Application) : AndroidViewModel(application
         val manualScale: Float = DEFAULT_MANUAL_SCALE,
         val fontScale: Float = DEFAULT_FONT_SCALE,
         val darkTheme: Boolean = true,
+        val appLanguage: String = LANGUAGE_SYSTEM,
         val edgeSafeAreaEnabled: Boolean = true,
         val edgeSafeAreaScale: Float = DEFAULT_EDGE_SAFE_SCALE,
         val contactsSortMode: String = DEFAULT_CONTACTS_SORT_MODE,
@@ -73,6 +74,7 @@ class SettingsViewModel(application: Application) : AndroidViewModel(application
             manualScale = manualScale.coerceIn(MIN_MANUAL_SCALE, MAX_MANUAL_SCALE),
             fontScale = fontScale.coerceIn(MIN_FONT_SCALE, MAX_FONT_SCALE),
             darkTheme = preferences.getBoolean(KEY_DARK_THEME, true),
+            appLanguage = preferences.getString(KEY_APP_LANGUAGE, LANGUAGE_SYSTEM) ?: LANGUAGE_SYSTEM,
             edgeSafeAreaEnabled = preferences.getBoolean(KEY_EDGE_SAFE_AREA_ENABLED, true),
             edgeSafeAreaScale = preferences.getFloat(KEY_EDGE_SAFE_AREA_SCALE, DEFAULT_EDGE_SAFE_SCALE)
                 .coerceIn(MIN_EDGE_SAFE_SCALE, MAX_EDGE_SAFE_SCALE),
@@ -106,6 +108,16 @@ class SettingsViewModel(application: Application) : AndroidViewModel(application
     fun setFontScale(scale: Float) =
         update { it.copy(fontScale = scale.coerceIn(MIN_FONT_SCALE, MAX_FONT_SCALE)) }
     fun setDarkTheme(enabled: Boolean) = update { it.copy(darkTheme = enabled) }
+    fun setAppLanguage(language: String) {
+        val selected = language.takeIf { it in SUPPORTED_LANGUAGES } ?: LANGUAGE_SYSTEM
+        preferences.edit { putString(KEY_APP_LANGUAGE, selected) }
+        androidx.appcompat.app.AppCompatDelegate.setApplicationLocales(
+            androidx.core.os.LocaleListCompat.forLanguageTags(
+                if (selected == LANGUAGE_SYSTEM) "" else selected,
+            ),
+        )
+        _settings.value = _settings.value.copy(appLanguage = selected)
+    }
     fun setEdgeSafeAreaEnabled(enabled: Boolean) = update { it.copy(edgeSafeAreaEnabled = enabled) }
     fun setEdgeSafeAreaScale(scale: Float) =
         update { it.copy(edgeSafeAreaScale = scale.coerceIn(MIN_EDGE_SAFE_SCALE, MAX_EDGE_SAFE_SCALE)) }
@@ -176,6 +188,9 @@ class SettingsViewModel(application: Application) : AndroidViewModel(application
         private const val KEY_MANUAL_SCALE = "manual_scale"
         private const val KEY_FONT_SCALE = "font_scale"
         private const val KEY_DARK_THEME = "dark_theme"
+        private const val KEY_APP_LANGUAGE = "app_language"
+        const val LANGUAGE_SYSTEM = "system"
+        val SUPPORTED_LANGUAGES = setOf(LANGUAGE_SYSTEM, "zh-CN", "en", "ja")
         const val KEY_EDGE_SAFE_AREA_ENABLED = "edge_safe_area_enabled"
         const val KEY_EDGE_SAFE_AREA_SCALE = "edge_safe_area_scale"
         const val KEY_CONTACTS_SORT_MODE = "contacts_sort_mode"

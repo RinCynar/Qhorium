@@ -1,4 +1,8 @@
 <resources>
     <string name="settings_theme_dark">Dark</string>
     <string name="settings_theme_light">Light</string>
+    <string name="language_system">Follow system</string>
+    <string name="language_chinese">Simplified Chinese</string>
+    <string name="language_english">English</string>
+    <string name="language_japanese">Japanese</string>
 </resources>

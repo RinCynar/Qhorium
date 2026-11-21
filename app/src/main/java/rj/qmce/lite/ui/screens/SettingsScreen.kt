@@ -160,6 +160,7 @@ fun AppearanceSettingsScreen(
 ) {
     BackHandler(onBack = onBack)
     val settings by settingsVm.settings.collectAsState()
+    val activity = androidx.compose.ui.platform.LocalContext.current as? androidx.activity.ComponentActivity
     val listState = rememberTransformingLazyColumnState()
     val transformationSpec = rememberTransformationSpec()
     QmceScreenScaffold(scrollState = listState) { contentPadding ->
@@ -173,6 +174,42 @@ fun AppearanceSettingsScreen(
                     text = "外观",
                     transformation = SurfaceTransformation(transformationSpec),
                     modifier = Modifier.transformedHeight(this, transformationSpec),
+                )
+            }
+            item(key = "appearance-language-system") {
+                RadioButton(
+                    selected = settings.appLanguage == SettingsViewModel.LANGUAGE_SYSTEM,
+                    onSelect = { settingsVm.setAppLanguage(SettingsViewModel.LANGUAGE_SYSTEM); activity?.recreate() },
+                    transformation = SurfaceTransformation(transformationSpec),
+                    modifier = Modifier.fillMaxWidth().transformedHeight(this, transformationSpec),
+                    label = { Text(androidx.compose.ui.platform.LocalContext.current.getString(rj.qmce.lite.R.string.language_system)) },
+                )
+            }
+            item(key = "appearance-language-zh") {
+                RadioButton(
+                    selected = settings.appLanguage == "zh-CN",
+                    onSelect = { settingsVm.setAppLanguage("zh-CN"); activity?.recreate() },
+                    transformation = SurfaceTransformation(transformationSpec),
+                    modifier = Modifier.fillMaxWidth().transformedHeight(this, transformationSpec),
+                    label = { Text(androidx.compose.ui.platform.LocalContext.current.getString(rj.qmce.lite.R.string.language_chinese)) },
+                )
+            }
+            item(key = "appearance-language-en") {
+                RadioButton(
+                    selected = settings.appLanguage == "en",
+                    onSelect = { settingsVm.setAppLanguage("en"); activity?.recreate() },
+                    transformation = SurfaceTransformation(transformationSpec),
+                    modifier = Modifier.fillMaxWidth().transformedHeight(this, transformationSpec),
+                    label = { Text(androidx.compose.ui.platform.LocalContext.current.getString(rj.qmce.lite.R.string.language_english)) },
+                )
+            }
+            item(key = "appearance-language-ja") {
+                RadioButton(
+                    selected = settings.appLanguage == "ja",
+                    onSelect = { settingsVm.setAppLanguage("ja"); activity?.recreate() },
+                    transformation = SurfaceTransformation(transformationSpec),
+                    modifier = Modifier.fillMaxWidth().transformedHeight(this, transformationSpec),
+                    label = { Text(androidx.compose.ui.platform.LocalContext.current.getString(rj.qmce.lite.R.string.language_japanese)) },
                 )
             }
             item(key = "appearance-theme") {
