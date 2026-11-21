@@ -81,6 +81,9 @@ fun ContactsScreen(
     onOpenGroup: (ContactsViewModel.UiGroup) -> Unit,
     onOpenProfile: (ContactsViewModel.UiBuddy) -> Unit,
     onRetryKernel: () -> Unit,
+    onOpenSearch: () -> Unit = {},
+    onOpenJump: () -> Unit = {},
+    onOpenSort: () -> Unit = {},
 ) {
     val context = androidx.compose.ui.platform.LocalContext.current
     val categories by vm.categories.collectAsState()
@@ -92,20 +95,7 @@ fun ContactsScreen(
     val listState = rememberTransformingLazyColumnState()
     val scope = rememberCoroutineScope()
     val transformationSpec = rememberTransformationSpec()
-    var showSearch by remember { mutableStateOf(false) }
-    var showSortPicker by remember { mutableStateOf(false) }
-    var showJumpPicker by remember { mutableStateOf(false) }
-    var query by remember { mutableStateOf("") }
-    val normalizedQuery = query.trim().lowercase(Locale.ROOT)
-    val visibleCategories = remember(categories, normalizedQuery) {
-        if (normalizedQuery.isBlank()) categories else categories.mapNotNull { category ->
-            val buddies = category.buddies.filter { buddy ->
-                listOf(buddy.nick, buddy.remark, buddy.uid, buddy.uin.toString())
-                    .any { it.contains(normalizedQuery, ignoreCase = true) }
-            }
-            category.copy(buddies = buddies).takeIf { it.buddies.isNotEmpty() }
-        }
-    }
+    val visibleCategories = categories
     val firstVisibleItemIndex =
         listState.layoutInfo.visibleItems.firstOrNull()?.index ?: 0
     val showScrollToTop = firstVisibleItemIndex > 0
@@ -145,55 +135,11 @@ fun ContactsScreen(
         }
     }
 
-    if (showJumpPicker) {
-        ContactsJumpPickerScreen(
-            categories = visibleCategories,
-            hasGroups = groups.isNotEmpty(),
-            onSelectTarget = { targetKey ->
-                showJumpPicker = false
-                val targetIndex = scrollToIndexForTarget(targetKey)
-                scope.launch { listState.animateScrollToItem(targetIndex) }
-            },
-            onBack = { showJumpPicker = false },
-        )
-        return
-    }
-
-    if (showSortPicker) {
-        ContactsSortPickerScreen(
-            currentMode = settings.contactsSortMode,
-            onSelect = { mode ->
-                settingsVm.setContactsSortMode(mode)
-                showSortPicker = false
-            },
-            onBack = { showSortPicker = false },
-        )
-        return
-    }
-
-    if (showSearch) {
-        ContactSearchScreen(
-            categories = categories,
-            groups = groups,
-            query = query,
-            onQueryChange = { query = it },
-            onOpenChat = { buddy ->
-                showSearch = false
-                query = ""
-                onOpenChat(buddy.uid, buddy.uin.toString(), buddy.nick)
-            },
-            onOpenGroup = { group ->
-                showSearch = false
-                query = ""
-                onOpenGroup(group)
-            },
-            onOpenProfile = onOpenProfile,
-            onBack = {
-                showSearch = false
-                query = ""
-            },
-        )
-        return
+    LaunchedEffect(Unit) {
+        vm.scrollToTargetEvent.collect { targetKey ->
+            val targetIndex = scrollToIndexForTarget(targetKey)
+            listState.animateScrollToItem(targetIndex)
+        }
     }
 
     when {
@@ -256,7 +202,7 @@ fun ContactsScreen(
                                 horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally),
                             ) {
                                 Button(
-                                    onClick = { showSearch = true },
+                                    onClick = onOpenSearch,
                                     colors = ButtonDefaults.filledTonalButtonColors(),
                                     modifier = Modifier
                                         .weight(1f)
@@ -276,7 +222,7 @@ fun ContactsScreen(
                                     }
                                 }
                                 Button(
-                                    onClick = { showJumpPicker = true },
+                                    onClick = onOpenJump,
                                     colors = ButtonDefaults.filledTonalButtonColors(),
                                     modifier = Modifier
                                         .weight(1f)
@@ -296,7 +242,7 @@ fun ContactsScreen(
                                     }
                                 }
                                 Button(
-                                    onClick = { showSortPicker = true },
+                                    onClick = onOpenSort,
                                     colors = ButtonDefaults.filledTonalButtonColors(),
                                     modifier = Modifier
                                         .weight(1f)
@@ -446,7 +392,7 @@ private fun categoryHeaderText(category: ContactsViewModel.UiCategory): String {
 }
 
 @Composable
-private fun ContactsSortPickerScreen(
+fun ContactsSortPickerScreen(
     currentMode: String,
     onSelect: (String) -> Unit,
     onBack: () -> Unit,
@@ -456,9 +402,21 @@ private fun ContactsSortPickerScreen(
     val listState = rememberTransformingLazyColumnState()
     val transformationSpec = rememberTransformationSpec()
     val options = listOf(
-        Triple("category", "按分组顺序", "沿用 QQ 好友分组的默认排列"),
-        Triple("name", "按名称", "各分组内按备注/昵称字母排序"),
-        Triple("online", "分组在线人数优先", "按分组上报的在线人数从多到少排列，非单好友状态"),
+        Triple(
+            rj.qmce.lite.viewmodel.SettingsViewModel.SORT_MODE_GROUP,
+            rj.qmce.lite.ui.ContactsUiCopy.sortModeGroup(),
+            rj.qmce.lite.ui.ContactsUiCopy.sortModeGroupDesc(),
+        ),
+        Triple(
+            rj.qmce.lite.viewmodel.SettingsViewModel.SORT_MODE_NAME,
+            rj.qmce.lite.ui.ContactsUiCopy.sortModeName(),
+            rj.qmce.lite.ui.ContactsUiCopy.sortModeNameDesc(),
+        ),
+        Triple(
+            rj.qmce.lite.viewmodel.SettingsViewModel.SORT_MODE_ONLINE,
+            rj.qmce.lite.ui.ContactsUiCopy.sortModeOnline(),
+            rj.qmce.lite.ui.ContactsUiCopy.sortModeOnlineDesc(),
+        ),
     )
 
     QmceScreenScaffold(scrollState = listState) { contentPadding ->
@@ -469,7 +427,7 @@ private fun ContactsSortPickerScreen(
         ) {
             item(key = "sort-title") {
                 QmceListHeader(
-                    text = "联系人排序",
+                    text = rj.qmce.lite.ui.ContactsUiCopy.sortTitle(),
                     modifier = Modifier
                         .transformedHeight(this, transformationSpec)
                         .minimumVerticalContentPadding(
@@ -480,8 +438,9 @@ private fun ContactsSortPickerScreen(
             }
             options.forEach { (mode, label, detail) ->
                 item(key = "sort:$mode") {
+                    val isSelected = currentMode == mode || (mode == rj.qmce.lite.viewmodel.SettingsViewModel.SORT_MODE_GROUP && currentMode == "category")
                     RadioButton(
-                        selected = currentMode == mode,
+                        selected = isSelected,
                         onSelect = { onSelect(mode) },
                         modifier = Modifier
                             .fillMaxWidth()
@@ -513,7 +472,7 @@ private sealed class ContactSearchResult {
 }
 
 @Composable
-private fun ContactSearchScreen(
+fun ContactSearchScreen(
     categories: List<ContactsViewModel.UiCategory>,
     groups: List<ContactsViewModel.UiGroup>,
     query: String,
@@ -769,7 +728,7 @@ private fun ContactAvatar(
 }
 
 @Composable
-private fun ContactsJumpPickerScreen(
+fun ContactsJumpPickerScreen(
     categories: List<ContactsViewModel.UiCategory>,
     hasGroups: Boolean,
     onSelectTarget: (String) -> Unit,

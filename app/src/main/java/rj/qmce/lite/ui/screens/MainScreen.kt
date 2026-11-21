@@ -49,8 +49,12 @@ fun MainScreen(
     onOpenGroupFromContacts: (ContactsViewModel.UiGroup) -> Unit,
     onOpenContactProfile: (ContactsViewModel.UiBuddy) -> Unit,
     onOpenNotificationCenter: () -> Unit = {},
+    initialPage: Int = 0,
+    onOpenContactsSearch: () -> Unit = {},
+    onOpenContactsJump: () -> Unit = {},
+    onOpenContactsSort: () -> Unit = {},
 ) {
-    val pagerState = rememberPagerState(pageCount = { 4 })
+    val pagerState = rememberPagerState(initialPage = initialPage, pageCount = { 4 })
     val context = androidx.compose.ui.platform.LocalContext.current
     var kernelRetryNonce by remember(uin) { mutableIntStateOf(0) }
     var contactsLoaded by remember(uin) { mutableStateOf(false) }
@@ -160,6 +164,9 @@ fun MainScreen(
                     onOpenGroup = onOpenGroupFromContacts,
                     onOpenProfile = onOpenContactProfile,
                     onRetryKernel = { kernelRetryNonce++ },
+                    onOpenSearch = onOpenContactsSearch,
+                    onOpenJump = onOpenContactsJump,
+                    onOpenSort = onOpenContactsSort,
                 )
 
                 2 -> QZoneScreen(

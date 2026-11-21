@@ -96,6 +96,9 @@ import rj.qmce.lite.ui.screens.EmotionPickerScreen
 import rj.qmce.lite.ui.screens.ChatMembersScreen
 import rj.qmce.lite.ui.screens.ChatSettingsScreen
 import rj.qmce.lite.ui.screens.ContactPickerScreen
+import rj.qmce.lite.ui.screens.ContactSearchScreen
+import rj.qmce.lite.ui.screens.ContactsJumpPickerScreen
+import rj.qmce.lite.ui.screens.ContactsSortPickerScreen
 import rj.qmce.lite.ui.screens.DataSettingsScreen
 import rj.qmce.lite.ui.screens.ForceExitConfirmationScreen
 import rj.qmce.lite.ui.screens.InteractionSettingsScreen
@@ -539,6 +542,16 @@ private fun WearApp() {
                                 showTimeText = settings.showTimeText,
                                 showPageIndicator = settings.showPageIndicator,
                                 onPageChanged = { mainPage = it },
+                                initialPage = mainPage,
+                                onOpenContactsSearch = {
+                                    navController.navigate("contactsSearch") { launchSingleTop = true }
+                                },
+                                onOpenContactsJump = {
+                                    navController.navigate("contactsJump") { launchSingleTop = true }
+                                },
+                                onOpenContactsSort = {
+                                    navController.navigate("contactsSort") { launchSingleTop = true }
+                                },
                                 onOpenSettings = {
                                     navController.navigate("settings") { launchSingleTop = true }
                                 },
@@ -610,6 +623,71 @@ private fun WearApp() {
                         }
                     composable("notificationCenter") {
                         NotificationCenterScreen(
+                            onBack = { navController.popBackStack() },
+                        )
+                    }
+                    composable("contactsSearch") {
+                        val categories by contactsVm.categories.collectAsState()
+                        val groups by contactsVm.groups.collectAsState()
+                        var query by remember { mutableStateOf("") }
+                        ContactSearchScreen(
+                            categories = categories,
+                            groups = groups,
+                            query = query,
+                            onQueryChange = { query = it },
+                            onOpenChat = { buddy ->
+                                val fakeContact = RecentContactInfo().apply {
+                                    peerUid = buddy.uid
+                                    peerUin = buddy.uin
+                                    peerName = buddy.displayName()
+                                    chatType = 1
+                                    id = buddy.uin.toString()
+                                    avatarPath = buddy.avatarPath
+                                    avatarUrl = buddy.avatarUrls.firstOrNull().orEmpty()
+                                }
+                                selectedContact = fakeContact
+                                navController.navigate("chat") { launchSingleTop = true }
+                            },
+                            onOpenGroup = { group ->
+                                val fakeContact = RecentContactInfo().apply {
+                                    peerUid = group.groupCode.toString()
+                                    peerUin = group.groupCode
+                                    peerName = group.groupName
+                                    chatType = 2
+                                    id = group.groupCode.toString()
+                                    avatarUrl = group.avatarUrl
+                                }
+                                selectedContact = fakeContact
+                                navController.navigate("chat") { launchSingleTop = true }
+                            },
+                            onOpenProfile = { buddy ->
+                                selectedProfileBuddy = buddy
+                                navController.navigate("contactProfile") { launchSingleTop = true }
+                            },
+                            onBack = { navController.popBackStack() },
+                        )
+                    }
+                    composable("contactsJump") {
+                        val categories by contactsVm.categories.collectAsState()
+                        val groups by contactsVm.groups.collectAsState()
+                        ContactsJumpPickerScreen(
+                            categories = categories,
+                            hasGroups = groups.isNotEmpty(),
+                            onSelectTarget = { targetKey ->
+                                contactsVm.requestScrollToTarget(targetKey)
+                                navController.popBackStack()
+                            },
+                            onBack = { navController.popBackStack() },
+                        )
+                    }
+                    composable("contactsSort") {
+                        val settings by settingsVm.settings.collectAsState()
+                        ContactsSortPickerScreen(
+                            currentMode = settings.contactsSortMode,
+                            onSelect = { mode ->
+                                settingsVm.setContactsSortMode(mode)
+                                navController.popBackStack()
+                            },
                             onBack = { navController.popBackStack() },
                         )
                     }
@@ -1213,6 +1291,7 @@ private fun officialPageId(route: String?, mainPage: Int): String? = when (route
     }
 
     "chat", "chatInput" -> OfficialReportBridge.PageIds.AIO
+    "contactsSearch", "contactsJump", "contactsSort" -> OfficialReportBridge.PageIds.CONTACTS
     "singleEmotionPicker" -> OfficialReportBridge.PageIds.EXPRESSION
     "voiceRecord" -> null
     "qzoneFeedDetail", "qzoneComment" -> OfficialReportBridge.PageIds.DYNAMIC_INFORMATION

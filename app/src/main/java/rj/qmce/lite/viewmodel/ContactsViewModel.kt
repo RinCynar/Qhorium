@@ -36,18 +36,25 @@ import com.tencent.qqnt.kernel.nativeinterface.GroupStatisticInfo
 import com.tencent.qqnt.kernel.nativeinterface.IBuddyListCallback
 import com.tencent.qqnt.kernel.nativeinterface.IKernelBuddyListener
 import com.tencent.qqnt.kernel.nativeinterface.IKernelGroupListener
+import com.tencent.qqnt.kernel.nativeinterface.IKernelProfileService
 import com.tencent.qqnt.kernel.nativeinterface.JoinGroupNotifyMsg
 import com.tencent.qqnt.kernel.nativeinterface.MemberInfo
 import com.tencent.qqnt.kernel.nativeinterface.RemindGroupBulletinMsg
+import com.tencent.qqnt.kernel.nativeinterface.StatusInfo
 import com.tencent.qqnt.watch.contact.api.IContactRuntimeService
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.SharedFlow
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asSharedFlow
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withTimeoutOrNull
+import java.text.Collator
+import java.util.Locale
 import mqq.app.AppRuntime
 import rj.qmce.lite.QmceApplication
 import rj.qmce.lite.data.cache.SwrSnapshotManager
@@ -71,6 +78,7 @@ class ContactsViewModel : ViewModel() {
         val avatarUrls: List<String>,
         val categoryId: Int,
         val categoryName: String,
+        val isOnline: Boolean = false,
     ) {
         /** C2C: remark > nick > uid > uin */
         fun displayName(): String =
@@ -95,6 +103,13 @@ class ContactsViewModel : ViewModel() {
         val memberCount: Int,
         val avatarUrl: String,
     )
+
+    private val _scrollToTargetEvent = MutableSharedFlow<String>(extraBufferCapacity = 1)
+    val scrollToTargetEvent: SharedFlow<String> = _scrollToTargetEvent.asSharedFlow()
+
+    fun requestScrollToTarget(targetKey: String) {
+        _scrollToTargetEvent.tryEmit(targetKey)
+    }
 
     private val _categories = MutableStateFlow<List<UiCategory>>(emptyList())
     val categories: StateFlow<List<UiCategory>> = _categories
@@ -787,14 +802,29 @@ class ContactsViewModel : ViewModel() {
                 ?.let { service -> runCatching { SdkCompat.getRecentContactFromCache(service, 1) }.getOrNull() }
                 .orEmpty()
         val initialRecentByUid = initialRecentList.associateBy { it.peerUid }
-        publishCategories(buildCategories(list, nickMap, remarkMap, initialRecentByUid, uinsByUid))
+
+        val profileService = KernelBridge.getKernelService()?.getProfileService()
+        val nativeProfile = profileService?.let { ps ->
+            (ps.javaClass.getMethod("getService").invoke(ps) as? IKernelProfileService)
+                ?: (ps as? com.tencent.qqnt.kernel.api.impl.ProfileService)?.service
+        }
+        runCatching {
+            nativeProfile?.getStatus("ContactRepo", true) { _, _ -> }
+            nativeProfile?.startStatusPolling(true)
+        }
+        val statusMap = HashMap<String, StatusInfo>()
+        runCatching {
+            nativeProfile?.getStatusInfo("ContactRepo", ArrayList(allUids))?.let {
+                statusMap.putAll(it)
+            }
+        }
+
+        publishCategories(buildCategories(list, nickMap, remarkMap, initialRecentByUid, uinsByUid, statusMap))
         _statusText.value = ""
         _loading.value = false
 
         val profileUins = runCatching {
-            KernelBridge.getKernelService()
-                ?.getProfileService()
-                ?.getUinByUid("ContactRepo", ArrayList(allUids))
+            profileService?.getUinByUid("ContactRepo", ArrayList(allUids))
         }.getOrNull().orEmpty()
         profileUins.forEach { (uid, uin) ->
             if (uin > 0L) uinsByUid[uid] = uin
@@ -813,13 +843,18 @@ class ContactsViewModel : ViewModel() {
                         ?.let { uinsByUid[uid] = it }
                 }
             }
+            runCatching {
+                nativeProfile?.getStatusInfo("ContactRepo", ArrayList(allUids))?.let {
+                    statusMap.putAll(it)
+                }
+            }
             val recentList: List<com.tencent.qqnt.kernel.nativeinterface.RecentContactInfo> =
                 KernelBridge.getRecentContactService()
                     ?.let { service -> runCatching { SdkCompat.getRecentContactFromCache(service, 1) }.getOrNull() }
                     .orEmpty()
             val recentByUid = recentList.associateBy { it.peerUid }
             if (uinsByUid.size != lastResolvedCount || lastResolvedCount == -1) {
-                publishCategories(buildCategories(list, nickMap, remarkMap, recentByUid, uinsByUid))
+                publishCategories(buildCategories(list, nickMap, remarkMap, recentByUid, uinsByUid, statusMap))
                 _statusText.value = ""
                 lastResolvedCount = uinsByUid.size
                 Log.d(TAG, "contacts avatars: resolved=${uinsByUid.size}/${allUids.size}")
@@ -840,23 +875,65 @@ class ContactsViewModel : ViewModel() {
     }
 
     private fun applySort(categories: List<UiCategory>, mode: String): List<UiCategory> {
-        val sortedCategories = when (mode) {
-            "name" -> categories.sortedBy { it.name.lowercase() }
-            "online" -> categories.sortedWith(
-                compareByDescending<UiCategory> { it.onlineCount > 0 }
-                    .thenByDescending { it.onlineCount }
-                    .thenBy { it.sortId },
-            )
-            else -> categories.sortedBy { it.sortId }
-        }
-        return if (mode == "name") {
-            sortedCategories.map { category ->
-                category.copy(
-                    buddies = category.buddies.sortedBy { buddyDisplayName(it).lowercase() },
+        if (categories.isEmpty()) return emptyList()
+        val collator = Collator.getInstance(Locale.getDefault())
+        return when (mode) {
+            SettingsViewModel.SORT_MODE_NAME -> {
+                val allBuddies = categories
+                    .flatMap { it.buddies }
+                    .distinctBy { it.uid }
+                    .sortedWith { b1, b2 ->
+                        collator.compare(buddyDisplayName(b1), buddyDisplayName(b2))
+                    }
+                listOf(
+                    UiCategory(
+                        id = 0,
+                        name = rj.qmce.lite.ui.ContactsUiCopy.categoryAllFriends(),
+                        sortId = 0,
+                        onlineCount = 0,
+                        buddies = allBuddies,
+                    )
                 )
             }
-        } else {
-            sortedCategories
+            SettingsViewModel.SORT_MODE_ONLINE -> {
+                val allBuddies = categories
+                    .flatMap { it.buddies }
+                    .distinctBy { it.uid }
+                val (online, offline) = allBuddies.partition { it.isOnline }
+                val sortedOnline = online.sortedWith { b1, b2 ->
+                    collator.compare(buddyDisplayName(b1), buddyDisplayName(b2))
+                }
+                val sortedOffline = offline.sortedWith { b1, b2 ->
+                    collator.compare(buddyDisplayName(b1), buddyDisplayName(b2))
+                }
+                val onlineCategory = UiCategory(
+                    id = 1,
+                    name = rj.qmce.lite.ui.ContactsUiCopy.categoryOnline(),
+                    sortId = 1,
+                    onlineCount = 0,
+                    buddies = sortedOnline,
+                )
+                val offlineCategory = UiCategory(
+                    id = 2,
+                    name = rj.qmce.lite.ui.ContactsUiCopy.categoryOffline(),
+                    sortId = 2,
+                    onlineCount = 0,
+                    buddies = sortedOffline,
+                )
+                listOf(onlineCategory, offlineCategory)
+            }
+            else -> {
+                val sortedCategories = categories.sortedWith { c1, c2 ->
+                    collator.compare(c1.name, c2.name)
+                }
+                sortedCategories.map { category ->
+                    category.copy(
+                        buddies = category.buddies.sortedWith { b1, b2 ->
+                            collator.compare(buddyDisplayName(b1), buddyDisplayName(b2))
+                        }
+                    )
+                }
+            }
         }
     }
 
@@ -882,6 +959,7 @@ class ContactsViewModel : ViewModel() {
         remarkMap: Map<String, String>,
         recentByUid: Map<String?, com.tencent.qqnt.kernel.nativeinterface.RecentContactInfo>,
         uinsByUid: Map<String, Long>,
+        statusMap: Map<String, StatusInfo> = emptyMap(),
     ): List<UiCategory> {
         return list.mapNotNull { category ->
             val buddies = category.buddyUids
@@ -896,6 +974,8 @@ class ContactsViewModel : ViewModel() {
                         "https://q2.qlogo.cn/headimg_dl?dst_uin=$uin&spec=100",
                         "https://qlogo2.store.qq.com/qzone/$uin/$uin/100",
                     ) else emptyList()
+                    val status = statusMap[uid]
+                    val isOnline = (status != null && status.status != 0 && status.status != 20) || (recent?.isOnlineMsg == true)
                     UiBuddy(
                         uid = uid,
                         uin = uin,
@@ -909,6 +989,7 @@ class ContactsViewModel : ViewModel() {
                         avatarUrls = listOfNotNull(recent?.avatarUrl?.takeIf { it.isNotBlank() }) + fallbackUrls,
                         categoryId = category.categoryId,
                         categoryName = category.categroyName.orEmpty(),
+                        isOnline = isOnline,
                     )
                 }
                 .toList()

@@ -174,7 +174,10 @@ class SettingsViewModel(application: Application) : AndroidViewModel(application
         const val KEY_EDGE_SAFE_AREA_ENABLED = "edge_safe_area_enabled"
         const val KEY_EDGE_SAFE_AREA_SCALE = "edge_safe_area_scale"
         const val KEY_CONTACTS_SORT_MODE = "contacts_sort_mode"
-        const val DEFAULT_CONTACTS_SORT_MODE = "category"
+        const val SORT_MODE_GROUP = "group"
+        const val SORT_MODE_NAME = "name"
+        const val SORT_MODE_ONLINE = "online"
+        const val DEFAULT_CONTACTS_SORT_MODE = "group"
         private const val DEFAULT_MANUAL_SCALE = 1.33f
         private const val MIN_MANUAL_SCALE = 0.75f
         private const val MAX_MANUAL_SCALE = 2.20f
