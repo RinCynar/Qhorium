@@ -33,8 +33,11 @@ import androidx.wear.compose.material3.Icon
 import androidx.wear.compose.material3.MaterialTheme
 import androidx.wear.compose.material3.Text
 import coil3.compose.AsyncImage
+import com.tencent.qqnt.kernel.nativeinterface.AvatarSize
 import com.tencent.qqnt.kernel.nativeinterface.RecentContactInfo
+import rj.qmce.lite.kernel.KernelBridge
 import rj.qmce.lite.util.TimeUtils
+import java.io.File
 import java.util.Calendar
 
 private val UnreadBadgeShape = RoundedCornerShape(50)
@@ -73,8 +76,32 @@ fun ChatItem(
         (contact.shieldFlag != 0L && contact.shieldFlag != 1L)
     val unreadCount = contact.unreadCnt.coerceAtLeast(0L)
 
-    val effectiveId = contact.id?.takeIf { it.isNotBlank() }
-        ?: (if (contact.peerUin > 0L) contact.peerUin.toString() else contact.peerUid.orEmpty())
+    val effectiveId = if (contact.peerUin > 0L) {
+        contact.peerUin.toString()
+    } else {
+        contact.id?.takeIf { it.isNotBlank() } ?: contact.peerUid.orEmpty()
+    }
+
+    val avatarNumericId: Long = remember(contact.chatType, contact.peerUin, contact.id, contact.peerUid) {
+        val uin = contact.peerUin.takeIf { it > 0L }
+            ?: contact.id?.toLongOrNull()?.takeIf { it > 0L }
+            ?: contact.peerUid?.toLongOrNull()?.takeIf { it > 0L }
+        if (uin != null && uin > 0L) {
+            uin
+        } else {
+            val uid = contact.peerUid?.takeIf { it.isNotBlank() } ?: contact.id?.takeIf { it.isNotBlank() }
+            if (!uid.isNullOrBlank() && !isGroup) {
+                runCatching {
+                    KernelBridge.getKernelService()
+                        ?.getProfileService()
+                        ?.getUinByUid("ChatItem", arrayListOf(uid))
+                        ?.get(uid)
+                }.getOrNull()?.takeIf { it > 0L } ?: 0L
+            } else {
+                0L
+            }
+        }
+    }
 
     val name = remember(contact.chatType, contact.peerName, contact.remark, contact.memberName, effectiveId) {
         if (isGroup) {
@@ -99,12 +126,25 @@ fun ChatItem(
         formatTime(contact.msgTime)
     }
 
-    val avatarModel = remember(contact.chatType, effectiveId, contact.avatarPath, contact.avatarUrl) {
+    val avatarModel = remember(contact.chatType, avatarNumericId, contact.avatarPath, contact.avatarUrl, contact.peerUid, contact.id) {
         val file = AvatarUtils.resolveLocalAvatarFile(contact.avatarPath)
+            ?: run {
+                val uid = contact.peerUid?.takeIf { it.isNotBlank() } ?: contact.id?.takeIf { it.isNotBlank() }
+                runCatching {
+                    val avatarSvc = KernelBridge.getKernelService()?.getAvatarService()
+                    val path = if (isGroup && avatarNumericId > 0L) {
+                        avatarSvc?.getGroupAvatarPath(avatarNumericId, AvatarSize.BIG)
+                    } else if (!isGroup && !uid.isNullOrBlank()) {
+                        avatarSvc?.getAvatarPath(uid, AvatarSize.BIG)
+                    } else null
+                    AvatarUtils.resolveLocalAvatarFile(path)
+                }.getOrNull()
+            }
         when {
             file != null -> file
             !contact.avatarUrl.isNullOrBlank() -> contact.avatarUrl
-            else -> AvatarUtils.fallbackAvatarUrl(effectiveId, isGroup)
+            avatarNumericId > 0L -> AvatarUtils.fallbackAvatarUrl(avatarNumericId.toString(), isGroup)
+            else -> null
         }
     }
 
@@ -128,18 +168,34 @@ fun ChatItem(
         icon = {
             val context = LocalContext.current
             val avatarRequest = remember(avatarModel) {
-                AvatarUtils.buildAvatarImageRequest(context, avatarModel)
+                avatarModel?.let { AvatarUtils.buildAvatarImageRequest(context, it) }
             }
             Box {
-                AsyncImage(
-                    model = avatarRequest,
-                    contentDescription = null,
-                    modifier = Modifier
-                        .size(ButtonDefaults.ExtraLargeIconSize)
-                        .clip(CircleShape)
-                        .background(scheme.surfaceContainer, CircleShape),
-                    contentScale = ContentScale.Crop,
-                )
+                if (avatarRequest != null) {
+                    AsyncImage(
+                        model = avatarRequest,
+                        contentDescription = null,
+                        modifier = Modifier
+                            .size(ButtonDefaults.ExtraLargeIconSize)
+                            .clip(CircleShape)
+                            .background(scheme.surfaceContainer, CircleShape),
+                        contentScale = ContentScale.Crop,
+                    )
+                } else {
+                    Box(
+                        modifier = Modifier
+                            .size(ButtonDefaults.ExtraLargeIconSize)
+                            .clip(CircleShape)
+                            .background(scheme.surfaceContainer, CircleShape),
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        Text(
+                            text = name.take(1).ifBlank { if (isGroup) "群" else "?" },
+                            style = MaterialTheme.typography.titleMedium,
+                            color = scheme.onSurfaceVariant,
+                        )
+                    }
+                }
                 if (!isGroup && contact.isOnlineMsg) {
                     Box(
                         modifier = Modifier

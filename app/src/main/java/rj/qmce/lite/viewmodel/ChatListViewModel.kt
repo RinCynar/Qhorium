@@ -7,6 +7,7 @@ import android.util.Log
 import androidx.lifecycle.ViewModel
 import com.tencent.qqnt.kernel.api.IKernelService
 import com.tencent.qqnt.kernel.nativeinterface.AnchorPointContactInfo
+import com.tencent.qqnt.kernel.nativeinterface.AvatarSize
 import com.tencent.qqnt.kernel.nativeinterface.IKernelMsgListener
 import com.tencent.qqnt.kernel.nativeinterface.IOperateCallback
 import com.tencent.qqnt.kernel.nativeinterface.MsgRecord
@@ -29,6 +30,7 @@ import rj.qmce.lite.data.chat.MediaSdkAccess
 import rj.qmce.lite.kernel.KernelBridge
 import rj.qmce.lite.kernel.SdkCompat
 import rj.qmce.lite.util.PerfTrace
+import java.io.File
 
 class ChatListViewModel : ViewModel() {
 
@@ -261,7 +263,55 @@ class ChatListViewModel : ViewModel() {
                 ?.takeIf { it.isNotEmpty() }
                 ?: orderedContactIds(contactsById.values)
             Log.d(TAG, "recentCache[$source]: replace=${contactsById.size}")
+            resolveMissingContactDetails(contactsById.values)
         }
+
+    private fun resolveMissingContactDetails(contacts: Collection<RecentContactInfo>) {
+        val missingUinFriends = contacts.filter { it.chatType == 1 && it.peerUin <= 0L }
+        val missingAvatarContacts = contacts.filter { it.avatarPath.isNullOrBlank() }
+        if (missingUinFriends.isEmpty() && missingAvatarContacts.isEmpty()) return
+
+        scope.launch(Dispatchers.IO) {
+            val ks = KernelBridge.getKernelService() ?: return@launch
+            val profileSvc = runCatching { ks.getProfileService() }.getOrNull()
+            val avatarSvc = runCatching { ks.getAvatarService() }.getOrNull()
+
+            val uinMap = if (missingUinFriends.isNotEmpty() && profileSvc != null) {
+                val uids = ArrayList(missingUinFriends.mapNotNull {
+                    it.peerUid?.takeIf { u -> u.isNotBlank() } ?: it.id?.takeIf { i -> i.isNotBlank() }
+                }.distinct())
+                runCatching { profileSvc.getUinByUid("ChatList", uids) }.getOrNull().orEmpty()
+            } else emptyMap()
+
+            var changed = false
+            synchronized(cacheLock) {
+                for (contact in contactsById.values) {
+                    val uid = contact.peerUid?.takeIf { it.isNotBlank() } ?: contact.id?.takeIf { it.isNotBlank() }
+                    if (contact.chatType == 1 && contact.peerUin <= 0L && !uid.isNullOrBlank()) {
+                        val resolved = uinMap[uid]
+                        if (resolved != null && resolved > 0L) {
+                            contact.peerUin = resolved
+                            changed = true
+                        }
+                    }
+                    if (contact.avatarPath.isNullOrBlank() && avatarSvc != null) {
+                        val localPath = if (contact.chatType == 2 && contact.peerUin > 0L) {
+                            runCatching { avatarSvc.getGroupAvatarPath(contact.peerUin, AvatarSize.BIG) }.getOrNull()
+                        } else if (!uid.isNullOrBlank()) {
+                            runCatching { avatarSvc.getAvatarPath(uid, AvatarSize.BIG) }.getOrNull()
+                        } else null
+                        if (!localPath.isNullOrBlank() && File(localPath).isFile) {
+                            contact.avatarPath = localPath
+                            changed = true
+                        }
+                    }
+                }
+            }
+            if (changed) {
+                publishCache("resolved-details")
+            }
+        }
+    }
 
     private fun applyRecentChange(info: RecentContactListChangedInfo) = synchronized(cacheLock) {
         val changed = info.changedList.orEmpty()
@@ -273,6 +323,15 @@ class ChatListViewModel : ViewModel() {
             val hasAbstract = incoming.abstractContent?.any { !it.content.isNullOrBlank() } == true
             if (!hasAbstract && previous?.abstractContent != null) {
                 incoming.abstractContent = previous.abstractContent
+            }
+            if (incoming.avatarPath.isNullOrBlank() && !previous?.avatarPath.isNullOrBlank()) {
+                incoming.avatarPath = previous.avatarPath
+            }
+            if (incoming.avatarUrl.isNullOrBlank() && !previous?.avatarUrl.isNullOrBlank()) {
+                incoming.avatarUrl = previous.avatarUrl
+            }
+            if (incoming.peerUin <= 0L && previous != null && previous.peerUin > 0L) {
+                incoming.peerUin = previous.peerUin
             }
             contactsById[incoming.contactId] = incoming
         }
@@ -287,6 +346,7 @@ class ChatListViewModel : ViewModel() {
             "recentCache[v2]: type=${info.notificationType}, changed=${changed.size}, " +
                     "entities=${contactsById.size}, order=${sortedContactIds.size}"
         )
+        resolveMissingContactDetails(changed)
     }
 
     private fun cacheIsEmpty(): Boolean = synchronized(cacheLock) { contactsById.isEmpty() }

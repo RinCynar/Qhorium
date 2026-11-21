@@ -31,10 +31,21 @@ object AvatarUtils {
      * Standard URL fallback for QQ avatar CDN when local cache is unavailable.
      */
     fun fallbackAvatarUrl(id: String, isGroup: Boolean): String {
+        val clean = id.trim()
+        if (clean.isEmpty() || clean == "0") return ""
+        val numericId = clean.toLongOrNull()
         return if (isGroup) {
-            "https://p.qlogo.cn/gh/$id/$id/100"
+            if (numericId != null && numericId > 0L) {
+                "https://p.qlogo.cn/gh/$numericId/$numericId/100"
+            } else {
+                "https://p.qlogo.cn/gh/$clean/$clean/100"
+            }
         } else {
-            "https://q1.qlogo.cn/g?b=qq&nk=$id&s=100"
+            if (numericId != null && numericId > 0L) {
+                "https://q1.qlogo.cn/g?b=qq&nk=$numericId&s=100"
+            } else {
+                ""
+            }
         }
     }
 
