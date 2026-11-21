@@ -1,4 +1,4 @@
 <resources>
-    <string name="settings_light_theme">ライトテーマ</string>
-    <string name="settings_theme_description">ダークとライトを切り替え</string>
+    <string name="settings_theme_dark">ダーク</string>
+    <string name="settings_theme_light">ライト</string>
 </resources>

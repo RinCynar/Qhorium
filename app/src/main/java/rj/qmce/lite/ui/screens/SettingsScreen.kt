@@ -32,6 +32,7 @@ import androidx.wear.compose.foundation.lazy.TransformingLazyColumn
 import androidx.wear.compose.foundation.lazy.rememberTransformingLazyColumnState
 import androidx.wear.compose.material3.ListHeaderDefaults
 import androidx.wear.compose.material3.MaterialTheme
+import androidx.wear.compose.material3.RadioButton
 import androidx.wear.compose.material3.Slider
 import androidx.wear.compose.material3.SurfaceTransformation
 import androidx.wear.compose.material3.Text
@@ -175,17 +176,37 @@ fun AppearanceSettingsScreen(
                 )
             }
             item(key = "appearance-theme") {
-                SettingsSwitch(
-                    checked = !settings.darkTheme,
-                    onCheckedChange = { settingsVm.setDarkTheme(!it) },
-                    label = androidx.compose.ui.platform.LocalContext.current.getString(
-                        rj.qmce.lite.R.string.settings_light_theme,
-                    ),
-                    secondaryLabel = androidx.compose.ui.platform.LocalContext.current.getString(
-                        rj.qmce.lite.R.string.settings_theme_description,
-                    ),
+                RadioButton(
+                    selected = settings.darkTheme,
+                    onSelect = { settingsVm.setDarkTheme(true) },
                     transformation = SurfaceTransformation(transformationSpec),
-                    modifier = Modifier.transformedHeight(this, transformationSpec),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .transformedHeight(this, transformationSpec),
+                    label = {
+                        Text(
+                            androidx.compose.ui.platform.LocalContext.current.getString(
+                                rj.qmce.lite.R.string.settings_theme_dark,
+                            ),
+                        )
+                    },
+                )
+            }
+            item(key = "appearance-theme-light") {
+                RadioButton(
+                    selected = !settings.darkTheme,
+                    onSelect = { settingsVm.setDarkTheme(false) },
+                    transformation = SurfaceTransformation(transformationSpec),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .transformedHeight(this, transformationSpec),
+                    label = {
+                        Text(
+                            androidx.compose.ui.platform.LocalContext.current.getString(
+                                rj.qmce.lite.R.string.settings_theme_light,
+                            ),
+                        )
+                    },
                 )
             }
             item(key = "sec-status") {
