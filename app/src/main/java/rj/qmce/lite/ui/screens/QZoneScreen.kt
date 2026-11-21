@@ -5,6 +5,7 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
@@ -17,6 +18,7 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
+import androidx.compose.material.icons.outlined.Add
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
@@ -115,11 +117,13 @@ fun QZoneScreen(
                         .transformedHeight(this, transformationSpec),
                     elementId = OfficialReportBridge.ElementIds.RELEASE_DYNAMIC,
                 ) { reportTarget ->
-                    Row(
-                        modifier = Modifier.fillMaxWidth().padding(vertical = 2.dp),
-                        horizontalArrangement = Arrangement.Center,
+                    Box(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(top = 10.dp, bottom = 6.dp),
+                        contentAlignment = Alignment.Center,
                     ) {
-                        CompactButton(
+                        Button(
                             onClick = {
                                 OfficialReportBridge.reportElementClick(
                                     target = reportTarget,
@@ -127,11 +131,22 @@ fun QZoneScreen(
                                 )
                                 onOpenComposer()
                             },
-                            transformation = SurfaceTransformation(transformationSpec),
-                            icon = {
-                                Icon(Icons.Default.Add, contentDescription = "发表动态")
-                            },
-                        )
+                            colors = ButtonDefaults.filledTonalButtonColors(),
+                            modifier = Modifier.size(width = 56.dp, height = 48.dp),
+                            shape = RoundedCornerShape(24.dp),
+                            contentPadding = PaddingValues(0.dp),
+                        ) {
+                            Box(
+                                modifier = Modifier.fillMaxSize(),
+                                contentAlignment = Alignment.Center,
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Outlined.Add,
+                                    contentDescription = "发表动态",
+                                    modifier = Modifier.size(24.dp),
+                                )
+                            }
+                        }
                     }
                 }
             }

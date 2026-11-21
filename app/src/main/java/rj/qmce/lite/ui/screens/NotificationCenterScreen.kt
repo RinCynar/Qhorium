@@ -145,10 +145,15 @@ private fun NotificationCenterMain(
                     colors = ButtonDefaults.buttonColors(
                         containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
                         contentColor = MaterialTheme.colorScheme.onSurface,
+                        iconColor = MaterialTheme.colorScheme.onSurface,
                     ),
                     transformation = SurfaceTransformation(transformationSpec),
                     icon = {
-                        Icon(Icons.Outlined.PersonAdd, contentDescription = null)
+                        Icon(
+                            imageVector = Icons.Outlined.PersonAdd,
+                            contentDescription = null,
+                            tint = MaterialTheme.colorScheme.onSurface,
+                        )
                     },
                 ) {
                     Text("新朋友")
@@ -163,10 +168,15 @@ private fun NotificationCenterMain(
                     colors = ButtonDefaults.buttonColors(
                         containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
                         contentColor = MaterialTheme.colorScheme.onSurface,
+                        iconColor = MaterialTheme.colorScheme.onSurface,
                     ),
                     transformation = SurfaceTransformation(transformationSpec),
                     icon = {
-                        Icon(Icons.Outlined.Group, contentDescription = null)
+                        Icon(
+                            imageVector = Icons.Outlined.Group,
+                            contentDescription = null,
+                            tint = MaterialTheme.colorScheme.onSurface,
+                        )
                     },
                 ) {
                     Text("群通知")

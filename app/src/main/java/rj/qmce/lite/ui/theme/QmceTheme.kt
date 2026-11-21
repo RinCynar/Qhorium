@@ -1,7 +1,7 @@
 package rj.qmce.lite.ui.theme
 
-import android.os.Build
 import androidx.activity.compose.BackHandler
+import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
@@ -11,7 +11,6 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.Density
 import androidx.navigation.NavController
 import androidx.wear.compose.material3.MaterialTheme
-import androidx.wear.compose.material3.dynamicColorScheme
 import androidx.wear.compose.navigation.currentBackStackEntryAsState
 import rj.qmce.lite.AppConfig
 
@@ -23,6 +22,7 @@ fun QmceTheme(
     fontScale: Float = 1.05f,
     edgeSafeAreaEnabled: Boolean = true,
     edgeSafeAreaScale: Float = 1.0f,
+    darkTheme: Boolean = isSystemInDarkTheme(),
     content: @Composable () -> Unit,
 ) {
     val context = LocalContext.current
@@ -34,9 +34,7 @@ fun QmceTheme(
         edgeSafeEnabled = edgeSafeAreaEnabled,
         edgeSafeScale = edgeSafeAreaScale,
     )
-    val colorScheme = remember(context) {
-        dynamicColorScheme(context) ?: QmceBlueColorScheme
-    }
+    val colorScheme = if (darkTheme) QmceDarkColorScheme else QmceLightColorScheme
     if (navController != null && AppConfig.isMiWatch5Mode) {
         val navBackStackEntry by navController.currentBackStackEntryAsState()
         val canGoBack = remember(navBackStackEntry) {
