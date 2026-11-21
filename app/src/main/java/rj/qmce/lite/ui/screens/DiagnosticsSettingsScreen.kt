@@ -6,12 +6,14 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.stringResource
 import androidx.wear.compose.foundation.lazy.TransformingLazyColumn
 import androidx.wear.compose.foundation.lazy.rememberTransformingLazyColumnState
 import androidx.wear.compose.material3.SurfaceTransformation
 import androidx.wear.compose.material3.lazy.rememberTransformationSpec
 import androidx.wear.compose.material3.lazy.transformedHeight
 import rj.qmce.lite.BuildConfig
+import rj.qmce.lite.R
 import rj.qmce.lite.ui.wear.QmceScreenScaffold
 import rj.qmce.lite.ui.wear.SettingsListHeader
 import rj.qmce.lite.ui.wear.SettingsSwitch
@@ -34,7 +36,7 @@ fun DiagnosticsSettingsScreen(
         ) {
             item(key = "diagnostics-header") {
                 SettingsListHeader(
-                    text = "诊断",
+                    text = stringResource(R.string.diagnostics_header),
                     transformation = SurfaceTransformation(transformationSpec),
                     modifier = Modifier.transformedHeight(this, transformationSpec),
                 )
@@ -43,8 +45,8 @@ fun DiagnosticsSettingsScreen(
                 SettingsSwitch(
                     checked = settings.qmceVerboseLog,
                     onCheckedChange = settingsVm::setQmceVerboseLog,
-                    label = "详细日志",
-                    secondaryLabel = "打开后 logcat 输出 v/d/i，可能刷屏",
+                    label = stringResource(R.string.diagnostics_verbose_log),
+                    secondaryLabel = stringResource(R.string.diagnostics_verbose_log_summary),
                     transformation = SurfaceTransformation(transformationSpec),
                     modifier = Modifier.transformedHeight(this, transformationSpec),
                 )
@@ -53,8 +55,8 @@ fun DiagnosticsSettingsScreen(
                 SettingsSwitch(
                     checked = settings.qlogLocalWriteEnabled,
                     onCheckedChange = settingsVm::setQlogLocalWriteEnabled,
-                    label = "QQ QLog 写本地",
-                    secondaryLabel = "默认关闭；打开后 SDK 可写本地日志文件",
+                    label = stringResource(R.string.diagnostics_qlog_local),
+                    secondaryLabel = stringResource(R.string.diagnostics_qlog_local_summary),
                     transformation = SurfaceTransformation(transformationSpec),
                     modifier = Modifier.transformedHeight(this, transformationSpec),
                 )

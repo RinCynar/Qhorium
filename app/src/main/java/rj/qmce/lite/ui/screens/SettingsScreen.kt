@@ -67,47 +67,47 @@ fun SettingsScreen(
         ) {
             item(key = "settings-header") {
                 SettingsListHeader(
-                    text = "设置",
+                    text = androidx.compose.ui.res.stringResource(rj.qmce.lite.R.string.settings_title),
                     transformation = SurfaceTransformation(transformationSpec),
                     modifier = Modifier.transformedHeight(this, transformationSpec),
                 )
             }
             item(key = "settings-appearance") {
                 SettingsHubEntry(
-                    title = "外观与显示",
-                    subtitle = "时间、缩放、分页与安全区",
+                    title = androidx.compose.ui.res.stringResource(rj.qmce.lite.R.string.settings_appearance),
+                    subtitle = androidx.compose.ui.res.stringResource(rj.qmce.lite.R.string.settings_appearance_summary),
                     icon = Icons.Default.Settings,
-                    reportName = "外观与显示",
+                    reportName = "appearance",
                     onClick = onOpenAppearance,
                     transformationSpec = transformationSpec,
                 )
             }
             item(key = "settings-notifications") {
                 SettingsHubEntry(
-                    title = "消息通知",
-                    subtitle = "私聊、群聊与系统通知",
+                    title = androidx.compose.ui.res.stringResource(rj.qmce.lite.R.string.settings_notifications),
+                    subtitle = androidx.compose.ui.res.stringResource(rj.qmce.lite.R.string.settings_notifications_summary),
                     icon = Icons.Default.Notifications,
-                    reportName = "消息通知",
+                    reportName = "notifications",
                     onClick = onOpenNotifications,
                     transformationSpec = transformationSpec,
                 )
             }
             item(key = "settings-data") {
                 SettingsHubEntry(
-                    title = "存储与数据",
-                    subtitle = "空间占用统计与缓存清理",
+                    title = androidx.compose.ui.res.stringResource(rj.qmce.lite.R.string.settings_data),
+                    subtitle = androidx.compose.ui.res.stringResource(rj.qmce.lite.R.string.settings_data_summary),
                     icon = Icons.Default.DeleteSweep,
-                    reportName = "存储与数据",
+                    reportName = "data",
                     onClick = onOpenData,
                     transformationSpec = transformationSpec,
                 )
             }
             item(key = "settings-about") {
                 SettingsHubEntry(
-                    title = "关于应用",
-                    subtitle = "版本与架构信息",
+                    title = androidx.compose.ui.res.stringResource(rj.qmce.lite.R.string.settings_about),
+                    subtitle = androidx.compose.ui.res.stringResource(rj.qmce.lite.R.string.settings_about_summary),
                     icon = Icons.Default.Info,
-                    reportName = "关于应用",
+                    reportName = "about",
                     onClick = onOpenAbout,
                     transformationSpec = transformationSpec,
                 )
@@ -171,7 +171,7 @@ fun AppearanceSettingsScreen(
         ) {
             item(key = "appearance-header") {
                 SettingsListHeader(
-                    text = "外观",
+                    text = androidx.compose.ui.res.stringResource(rj.qmce.lite.R.string.settings_appearance),
                     transformation = SurfaceTransformation(transformationSpec),
                     modifier = Modifier.transformedHeight(this, transformationSpec),
                 )
@@ -248,7 +248,7 @@ fun AppearanceSettingsScreen(
             }
             item(key = "sec-status") {
                 SettingsSubHeader(
-                    text = "状态栏",
+                    text = androidx.compose.ui.res.stringResource(rj.qmce.lite.R.string.settings_status_bar),
                     transformation = SurfaceTransformation(transformationSpec),
                     modifier = Modifier.transformedHeight(this, transformationSpec),
                 )
@@ -257,8 +257,8 @@ fun AppearanceSettingsScreen(
                 SettingsSwitch(
                     checked = settings.showTimeText,
                     onCheckedChange = settingsVm::setShowTimeText,
-                    label = "顶部时间",
-                    secondaryLabel = "在屏幕顶部显示当前时间",
+                    label = androidx.compose.ui.res.stringResource(rj.qmce.lite.R.string.settings_top_time),
+                    secondaryLabel = androidx.compose.ui.res.stringResource(rj.qmce.lite.R.string.settings_top_time_summary),
                     transformation = SurfaceTransformation(transformationSpec),
                     modifier = Modifier.transformedHeight(this, transformationSpec),
                 )
@@ -268,11 +268,11 @@ fun AppearanceSettingsScreen(
                     checked = settings.showOnlineStatus,
                     onCheckedChange = settingsVm::setShowOnlineStatus,
                     enabled = settings.showTimeText,
-                    label = "顶部在线状态",
+                    label = androidx.compose.ui.res.stringResource(rj.qmce.lite.R.string.settings_top_online),
                     secondaryLabel = if (settings.showTimeText) {
-                        "与时间一起显示在线状态"
+                        androidx.compose.ui.res.stringResource(rj.qmce.lite.R.string.settings_online_with_time)
                     } else {
-                        "需先开启顶部时间"
+                        androidx.compose.ui.res.stringResource(rj.qmce.lite.R.string.settings_enable_time_first)
                     },
                     transformation = SurfaceTransformation(transformationSpec),
                     modifier = Modifier.transformedHeight(this, transformationSpec),
@@ -280,7 +280,7 @@ fun AppearanceSettingsScreen(
             }
             item(key = "sec-scale") {
                 SettingsSubHeader(
-                    text = "缩放",
+                    text = androidx.compose.ui.res.stringResource(rj.qmce.lite.R.string.settings_scaling),
                     transformation = SurfaceTransformation(transformationSpec),
                     modifier = Modifier.transformedHeight(this, transformationSpec),
                 )
@@ -289,20 +289,20 @@ fun AppearanceSettingsScreen(
                 SettingsSwitch(
                     checked = settings.autoScale,
                     onCheckedChange = settingsVm::setAutoScale,
-                    label = "自动缩放",
-                    secondaryLabel = "按屏幕宽度自动填充界面密度",
+                    label = androidx.compose.ui.res.stringResource(rj.qmce.lite.R.string.settings_auto_scale),
+                    secondaryLabel = androidx.compose.ui.res.stringResource(rj.qmce.lite.R.string.settings_auto_scale_summary),
                     transformation = SurfaceTransformation(transformationSpec),
                     modifier = Modifier.transformedHeight(this, transformationSpec),
                 )
             }
             item(key = "appearance-manual-scale") {
                 AppearanceSliderBlock(
-                    title = "手动缩放",
+                    title = androidx.compose.ui.res.stringResource(rj.qmce.lite.R.string.settings_manual_scale),
                     valueLabel = String.format(java.util.Locale.US, "%.2fx", settings.manualScale),
                     hint = if (settings.autoScale) {
-                        "关闭自动缩放后可手动调整"
+                        androidx.compose.ui.res.stringResource(rj.qmce.lite.R.string.settings_manual_scale_disabled)
                     } else {
-                        "调整界面缩放倍率（最大 2.2×）"
+                        androidx.compose.ui.res.stringResource(rj.qmce.lite.R.string.settings_manual_scale_summary)
                     },
                     value = settings.manualScale,
                     onValueChange = settingsVm::setManualScale,
@@ -314,9 +314,9 @@ fun AppearanceSettingsScreen(
             }
             item(key = "appearance-font-scale") {
                 AppearanceSliderBlock(
-                    title = "字体大小",
+                    title = androidx.compose.ui.res.stringResource(rj.qmce.lite.R.string.settings_font_size),
                     valueLabel = String.format(java.util.Locale.US, "%.2fx", settings.fontScale),
-                    hint = "独立于界面缩放调整文字大小",
+                    hint = androidx.compose.ui.res.stringResource(rj.qmce.lite.R.string.settings_font_size_summary),
                     value = settings.fontScale,
                     onValueChange = settingsVm::setFontScale,
                     enabled = true,
@@ -327,7 +327,7 @@ fun AppearanceSettingsScreen(
             }
             item(key = "sec-safe") {
                 SettingsSubHeader(
-                    text = "安全区",
+                    text = androidx.compose.ui.res.stringResource(rj.qmce.lite.R.string.settings_safe_area),
                     transformation = SurfaceTransformation(transformationSpec),
                     modifier = Modifier.transformedHeight(this, transformationSpec),
                 )
@@ -336,21 +336,21 @@ fun AppearanceSettingsScreen(
                 SettingsSwitch(
                     checked = settings.edgeSafeAreaEnabled,
                     onCheckedChange = settingsVm::setEdgeSafeAreaEnabled,
-                    label = "边缘安全区",
-                    secondaryLabel = "圆屏边缘留白，防止内容贴边裁切",
+                    label = androidx.compose.ui.res.stringResource(rj.qmce.lite.R.string.settings_edge_safe_area),
+                    secondaryLabel = androidx.compose.ui.res.stringResource(rj.qmce.lite.R.string.settings_edge_safe_area_summary),
                     transformation = SurfaceTransformation(transformationSpec),
                     modifier = Modifier.transformedHeight(this, transformationSpec),
                 )
             }
             item(key = "appearance-edge-scale") {
                 AppearanceSliderBlock(
-                    title = "安全区强度",
+                    title = androidx.compose.ui.res.stringResource(rj.qmce.lite.R.string.settings_safe_area_scale),
                     valueLabel = String.format(
                         java.util.Locale.US,
-                        "官方 ×%.2f",
+                        androidx.compose.ui.res.stringResource(rj.qmce.lite.R.string.settings_official_scale_format),
                         settings.edgeSafeAreaScale,
                     ),
-                    hint = "相对 Wear 官方边距比例调节",
+                    hint = androidx.compose.ui.res.stringResource(rj.qmce.lite.R.string.settings_safe_area_scale_summary),
                     value = settings.edgeSafeAreaScale,
                     onValueChange = settingsVm::setEdgeSafeAreaScale,
                     enabled = settings.edgeSafeAreaEnabled,
@@ -361,7 +361,7 @@ fun AppearanceSettingsScreen(
             }
             item(key = "sec-nav") {
                 SettingsSubHeader(
-                    text = "界面与导航",
+                    text = androidx.compose.ui.res.stringResource(rj.qmce.lite.R.string.settings_interface_navigation),
                     transformation = SurfaceTransformation(transformationSpec),
                     modifier = Modifier.transformedHeight(this, transformationSpec),
                 )
@@ -370,8 +370,8 @@ fun AppearanceSettingsScreen(
                 SettingsSwitch(
                     checked = settings.showPageIndicator,
                     onCheckedChange = settingsVm::setShowPageIndicator,
-                    label = "分页指示器",
-                    secondaryLabel = "显示四屏主页导航点",
+                    label = androidx.compose.ui.res.stringResource(rj.qmce.lite.R.string.settings_page_indicator),
+                    secondaryLabel = androidx.compose.ui.res.stringResource(rj.qmce.lite.R.string.settings_page_indicator_summary),
                     transformation = SurfaceTransformation(transformationSpec),
                     modifier = Modifier.transformedHeight(this, transformationSpec),
                 )
@@ -441,14 +441,14 @@ fun InteractionSettingsScreen(
         ) {
             item(key = "interaction-header") {
                 SettingsListHeader(
-                    text = "操作",
+                    text = androidx.compose.ui.res.stringResource(rj.qmce.lite.R.string.settings_interaction),
                     transformation = SurfaceTransformation(transformationSpec),
                     modifier = Modifier.transformedHeight(this, transformationSpec),
                 )
             }
             item(key = "sec-nav") {
                 SettingsSubHeader(
-                    text = "导航",
+                    text = androidx.compose.ui.res.stringResource(rj.qmce.lite.R.string.settings_navigation),
                     transformation = SurfaceTransformation(transformationSpec),
                     modifier = Modifier.transformedHeight(this, transformationSpec),
                 )
@@ -457,8 +457,8 @@ fun InteractionSettingsScreen(
                 SettingsSwitch(
                     checked = settings.showPageIndicator,
                     onCheckedChange = settingsVm::setShowPageIndicator,
-                    label = "分页指示器",
-                    secondaryLabel = "显示会话、联系人、空间和我的位置",
+                    label = androidx.compose.ui.res.stringResource(rj.qmce.lite.R.string.settings_page_indicator),
+                    secondaryLabel = androidx.compose.ui.res.stringResource(rj.qmce.lite.R.string.settings_navigation_summary),
                     transformation = SurfaceTransformation(transformationSpec),
                     modifier = Modifier.transformedHeight(this, transformationSpec),
                 )
@@ -467,8 +467,8 @@ fun InteractionSettingsScreen(
                 SettingsSwitch(
                     checked = settings.fullscreenDialogs,
                     onCheckedChange = settingsVm::setFullscreenDialogs,
-                    label = "全屏任务页面",
-                    secondaryLabel = "确认和输入任务使用完整圆屏舞台",
+                    label = androidx.compose.ui.res.stringResource(rj.qmce.lite.R.string.settings_fullscreen_tasks),
+                    secondaryLabel = androidx.compose.ui.res.stringResource(rj.qmce.lite.R.string.settings_fullscreen_tasks_summary),
                     transformation = SurfaceTransformation(transformationSpec),
                     modifier = Modifier.transformedHeight(this, transformationSpec),
                 )

@@ -85,7 +85,7 @@ fun AboutScreen(
                         )
                         Spacer(Modifier.height(2.dp))
                         Text(
-                            text = "构建号 ${BuildConfig.VERSION_CODE}",
+                            text = androidx.compose.ui.res.stringResource(rj.qmce.lite.R.string.about_build, BuildConfig.VERSION_CODE),
                             style = MaterialTheme.typography.bodySmall,
                             color = scheme.onSurfaceVariant,
                             textAlign = TextAlign.Center,
@@ -96,7 +96,7 @@ fun AboutScreen(
 
             item(key = "about-info-header") {
                 QmceListHeader(
-                    text = "应用信息",
+                    text = androidx.compose.ui.res.stringResource(rj.qmce.lite.R.string.about_info),
                     modifier = Modifier.transformedHeight(this, transformationSpec),
                     transformation = SurfaceTransformation(transformationSpec),
                 )
@@ -116,7 +116,7 @@ fun AboutScreen(
                             .padding(horizontal = 12.dp, vertical = 10.dp),
                     ) {
                         Text(
-                            text = "应用包名",
+                            text = androidx.compose.ui.res.stringResource(rj.qmce.lite.R.string.about_package),
                             style = MaterialTheme.typography.labelMedium,
                             color = scheme.onSurfaceVariant,
                         )
@@ -127,7 +127,7 @@ fun AboutScreen(
                             modifier = Modifier.padding(bottom = 6.dp),
                         )
                         Text(
-                            text = "开源仓库",
+                            text = androidx.compose.ui.res.stringResource(rj.qmce.lite.R.string.about_repository),
                             style = MaterialTheme.typography.labelMedium,
                             color = scheme.onSurfaceVariant,
                         )

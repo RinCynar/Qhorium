@@ -9,6 +9,7 @@ import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.stringResource
 import androidx.wear.compose.foundation.lazy.TransformingLazyColumn
 import androidx.wear.compose.foundation.lazy.rememberTransformingLazyColumnState
 import androidx.wear.compose.material3.Button
@@ -17,6 +18,7 @@ import androidx.wear.compose.material3.SurfaceTransformation
 import androidx.wear.compose.material3.Text
 import androidx.wear.compose.material3.lazy.rememberTransformationSpec
 import androidx.wear.compose.material3.lazy.transformedHeight
+import rj.qmce.lite.R
 import rj.qmce.lite.notify.QmceMessageRefreshScheduler
 import rj.qmce.lite.service.QmceKeepAliveService
 import rj.qmce.lite.ui.wear.QmceScreenScaffold
@@ -47,14 +49,14 @@ fun BackgroundSettingsScreen(
         ) {
             item(key = "bg-header") {
                 SettingsListHeader(
-                    text = "后台",
+                    text = stringResource(R.string.bg_header),
                     transformation = SurfaceTransformation(transformationSpec),
                     modifier = Modifier.transformedHeight(this, transformationSpec),
                 )
             }
             item(key = "sec-keepalive") {
                 SettingsSubHeader(
-                    text = "保活",
+                    text = stringResource(R.string.bg_keepalive_header),
                     transformation = SurfaceTransformation(transformationSpec),
                     modifier = Modifier.transformedHeight(this, transformationSpec),
                 )
@@ -68,15 +70,15 @@ fun BackgroundSettingsScreen(
                         if (!enabled) QmceKeepAliveService.stop(context)
                         else QmceKeepAliveService.startIfEnabled(context)
                     },
-                    label = "后台保活",
-                    secondaryLabel = "前台服务维持连接",
+                    label = stringResource(R.string.bg_keepalive_label),
+                    secondaryLabel = stringResource(R.string.bg_keepalive_summary),
                     transformation = SurfaceTransformation(transformationSpec),
                     modifier = Modifier.transformedHeight(this, transformationSpec),
                 )
             }
             item(key = "sec-refresh") {
                 SettingsSubHeader(
-                    text = "刷新",
+                    text = stringResource(R.string.bg_refresh_header),
                     transformation = SurfaceTransformation(transformationSpec),
                     modifier = Modifier.transformedHeight(this, transformationSpec),
                 )
@@ -100,7 +102,7 @@ fun BackgroundSettingsScreen(
                         Text(refreshLabel(settings.messageRefreshMode), maxLines = 2)
                     },
                 ) {
-                    Text("消息刷新频率")
+                    Text(stringResource(R.string.bg_refresh_rate))
                 }
             }
             if (isWear) {
@@ -126,7 +128,7 @@ fun BackgroundSettingsScreen(
                     SettingsSwitch(
                         checked = settings.voiceBackground,
                         onCheckedChange = settingsVm::setVoiceBackground,
-                        label = "语音可后台",
+                        label = stringResource(R.string.bg_voice_bg),
                         transformation = SurfaceTransformation(transformationSpec),
                         modifier = Modifier.transformedHeight(this, transformationSpec),
                     )
@@ -135,7 +137,7 @@ fun BackgroundSettingsScreen(
                     SettingsSwitch(
                         checked = settings.voiceOngoingSurface,
                         onCheckedChange = settingsVm::setVoiceOngoingSurface,
-                        label = "语音后台持续展示",
+                        label = stringResource(R.string.bg_voice_ongoing),
                         transformation = SurfaceTransformation(transformationSpec),
                         modifier = Modifier.transformedHeight(this, transformationSpec),
                     )
@@ -145,12 +147,13 @@ fun BackgroundSettingsScreen(
     }
 }
 
+@Composable
 internal fun refreshLabel(mode: String): String = when (mode) {
-    SettingsViewModel.REFRESH_15S -> "当前：15 秒"
-    SettingsViewModel.REFRESH_30S -> "当前：30 秒"
-    SettingsViewModel.REFRESH_1M -> "当前：1 分钟"
-    SettingsViewModel.REFRESH_5M -> "当前：5 分钟"
-    else -> "当前：仅推送（点击切换）"
+    SettingsViewModel.REFRESH_15S -> stringResource(R.string.bg_refresh_15s)
+    SettingsViewModel.REFRESH_30S -> stringResource(R.string.bg_refresh_30s)
+    SettingsViewModel.REFRESH_1M -> stringResource(R.string.bg_refresh_1m)
+    SettingsViewModel.REFRESH_5M -> stringResource(R.string.bg_refresh_5m)
+    else -> stringResource(R.string.bg_refresh_push_only)
 }
 
 internal fun nextRefreshMode(mode: String): String = when (mode) {

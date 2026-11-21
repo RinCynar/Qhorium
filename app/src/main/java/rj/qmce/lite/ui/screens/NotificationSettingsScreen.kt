@@ -14,6 +14,7 @@ import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.wear.compose.foundation.lazy.TransformingLazyColumn
 import androidx.wear.compose.foundation.lazy.rememberTransformingLazyColumnState
@@ -24,6 +25,7 @@ import androidx.wear.compose.material3.SwitchButton
 import androidx.wear.compose.material3.Text
 import androidx.wear.compose.material3.lazy.rememberTransformationSpec
 import androidx.wear.compose.material3.lazy.transformedHeight
+import rj.qmce.lite.R
 import rj.qmce.lite.ui.wear.QmceScreenScaffold
 import rj.qmce.lite.ui.wear.SettingsListHeader
 import rj.qmce.lite.ui.wear.SettingsSubHeader
@@ -52,14 +54,14 @@ fun NotificationSettingsScreen(
         ) {
             item(key = "notify-header") {
                 SettingsListHeader(
-                    text = "消息通知",
+                    text = stringResource(R.string.settings_notifications),
                     transformation = SurfaceTransformation(transformationSpec),
                     modifier = Modifier.transformedHeight(this, transformationSpec),
                 )
             }
             item(key = "sec-msg") {
                 SettingsSubHeader(
-                    text = "开关",
+                    text = stringResource(R.string.notify_switches_header),
                     transformation = SurfaceTransformation(transformationSpec),
                     modifier = Modifier.transformedHeight(this, transformationSpec),
                 )
@@ -92,9 +94,9 @@ fun NotificationSettingsScreen(
                             ButtonDefaults.minimumVerticalListContentPadding,
                         ),
                     transformation = SurfaceTransformation(transformationSpec),
-                    label = { Text("消息通知") },
+                    label = { Text(stringResource(R.string.settings_notifications)) },
                     secondaryLabel = {
-                        Text("关闭后不发送会话通知", maxLines = 2, overflow = TextOverflow.Ellipsis)
+                        Text(stringResource(R.string.notify_master_summary), maxLines = 2, overflow = TextOverflow.Ellipsis)
                     },
                 )
             }
@@ -103,7 +105,7 @@ fun NotificationSettingsScreen(
                     checked = settings.notifyC2c,
                     onCheckedChange = settingsVm::setNotifyC2c,
                     enabled = settings.notifyEnabled,
-                    label = "私聊消息",
+                    label = stringResource(R.string.notify_c2c),
                     transformation = SurfaceTransformation(transformationSpec),
                     modifier = Modifier.transformedHeight(this, transformationSpec),
                 )
@@ -113,7 +115,7 @@ fun NotificationSettingsScreen(
                     checked = settings.notifyGroup,
                     onCheckedChange = settingsVm::setNotifyGroup,
                     enabled = settings.notifyEnabled,
-                    label = "群消息",
+                    label = stringResource(R.string.notify_group),
                     transformation = SurfaceTransformation(transformationSpec),
                     modifier = Modifier.transformedHeight(this, transformationSpec),
                 )
@@ -123,15 +125,15 @@ fun NotificationSettingsScreen(
                     checked = settings.notifyContact,
                     onCheckedChange = settingsVm::setNotifyContact,
                     enabled = settings.notifyEnabled,
-                    label = "好友与群系统通知",
-                    secondaryLabel = "待处理申请提醒",
+                    label = stringResource(R.string.notify_system),
+                    secondaryLabel = stringResource(R.string.notify_system_summary),
                     transformation = SurfaceTransformation(transformationSpec),
                     modifier = Modifier.transformedHeight(this, transformationSpec),
                 )
             }
             item(key = "sec-system") {
                 SettingsSubHeader(
-                    text = "系统",
+                    text = stringResource(R.string.notify_system_header),
                     transformation = SurfaceTransformation(transformationSpec),
                     modifier = Modifier.transformedHeight(this, transformationSpec),
                 )
@@ -166,9 +168,9 @@ fun NotificationSettingsScreen(
                         ),
                     transformation = SurfaceTransformation(transformationSpec),
                     colors = ButtonDefaults.filledTonalButtonColors(),
-                    secondaryLabel = { Text("打开系统设置或申请权限", maxLines = 2) },
+                    secondaryLabel = { Text(stringResource(R.string.notify_permission_summary), maxLines = 2) },
                 ) {
-                    Text("系统通知权限")
+                    Text(stringResource(R.string.notify_permission_title))
                 }
             }
         }

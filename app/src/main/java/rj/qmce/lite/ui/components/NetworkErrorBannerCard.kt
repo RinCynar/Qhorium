@@ -29,7 +29,7 @@ import androidx.wear.compose.material3.Text
  */
 @Composable
 fun NetworkErrorBannerCard(
-    message: String = "网络异常，点击重试",
+    message: String = androidx.compose.ui.res.stringResource(rj.qmce.lite.R.string.network_error_retry),
     modifier: Modifier = Modifier,
     onRetry: () -> Unit,
 ) {
@@ -54,7 +54,7 @@ fun NetworkErrorBannerCard(
         ) {
             Icon(
                 imageVector = Icons.Outlined.WifiOff,
-                contentDescription = "网络异常",
+                contentDescription = androidx.compose.ui.res.stringResource(rj.qmce.lite.R.string.network_error),
                 modifier = Modifier.size(16.dp),
                 tint = scheme.onErrorContainer,
             )

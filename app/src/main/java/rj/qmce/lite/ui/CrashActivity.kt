@@ -45,7 +45,12 @@ class CrashActivity : ComponentActivity() {
             setContent { CrashScreen(report) }
         }.onFailure {
             setContentView(android.widget.TextView(this).apply {
-                text = "崩溃日志 ID：${report.id}\n\n${report.error}\n\n${report.stacktrace}"
+                text = getString(
+                    rj.qmce.lite.R.string.crash_fallback_prefix,
+                    report.id,
+                    report.error,
+                    report.stacktrace,
+                )
                 setTextColor(
                     ContextCompat.getColor(
                         this@CrashActivity,
@@ -82,21 +87,21 @@ class CrashActivity : ComponentActivity() {
                     verticalArrangement = Arrangement.Center,
                 ) {
                     Text(
-                        text = "应用发生错误",
+                        text = androidx.compose.ui.res.stringResource(rj.qmce.lite.R.string.crash_title),
                         style = MaterialTheme.typography.titleLarge,
                         fontWeight = FontWeight.Bold,
                         textAlign = TextAlign.Center,
                     )
                     Spacer(Modifier.height(8.dp))
                     Text(
-                        text = "请将下面的日志 ID 提供给开发者",
+                        text = androidx.compose.ui.res.stringResource(rj.qmce.lite.R.string.crash_instruction),
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                         style = MaterialTheme.typography.bodySmall,
                         textAlign = TextAlign.Center,
                     )
                     Spacer(Modifier.height(22.dp))
                     Text(
-                        text = "关联日志 ID",
+                        text = androidx.compose.ui.res.stringResource(rj.qmce.lite.R.string.crash_log_id_label),
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                         style = MaterialTheme.typography.bodySmall,
                     )
@@ -117,14 +122,26 @@ class CrashActivity : ComponentActivity() {
                         onClick = { showDetails = !showDetails },
                         modifier = Modifier.fillMaxWidth(),
                     ) {
-                        Text(if (showDetails) "隐藏详细日志" else "查看详细日志")
+                        Text(
+                            if (showDetails) {
+                                androidx.compose.ui.res.stringResource(rj.qmce.lite.R.string.crash_hide_details)
+                            } else {
+                                androidx.compose.ui.res.stringResource(rj.qmce.lite.R.string.crash_view_details)
+                            }
+                        )
                     }
                     Spacer(Modifier.height(8.dp))
                     OutlinedButton(
                         onClick = { copyReport(report, includeDetails = showDetails) },
                         modifier = Modifier.fillMaxWidth(),
                     ) {
-                        Text(if (showDetails) "复制详细日志" else "复制日志 ID")
+                        Text(
+                            if (showDetails) {
+                                androidx.compose.ui.res.stringResource(rj.qmce.lite.R.string.crash_copy_details)
+                            } else {
+                                androidx.compose.ui.res.stringResource(rj.qmce.lite.R.string.crash_copy_id)
+                            }
+                        )
                     }
 
                     if (showDetails) {
@@ -169,6 +186,6 @@ class CrashActivity : ComponentActivity() {
         }
         val clipboard = getSystemService(CLIPBOARD_SERVICE) as ClipboardManager
         clipboard.setPrimaryClip(ClipData.newPlainText("Qhorium crash", text))
-        Toast.makeText(this, "已复制", Toast.LENGTH_SHORT).show()
+        Toast.makeText(this, getString(rj.qmce.lite.R.string.copied_to_clipboard), Toast.LENGTH_SHORT).show()
     }
 }

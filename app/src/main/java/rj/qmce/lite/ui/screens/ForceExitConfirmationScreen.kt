@@ -9,9 +9,9 @@ fun ForceExitConfirmationScreen(
     onBack: () -> Unit,
 ) {
     QmceConfirmScreen(
-        title = "立即结束 Qhorium 进程？",
-        detail = "登录状态不会被清除。下次打开 Qhorium 时仍会使用当前账号。",
-        confirmLabel = "强制退出",
+        title = androidx.compose.ui.res.stringResource(rj.qmce.lite.R.string.force_exit_title),
+        detail = androidx.compose.ui.res.stringResource(rj.qmce.lite.R.string.force_exit_detail),
+        confirmLabel = androidx.compose.ui.res.stringResource(rj.qmce.lite.R.string.force_exit_confirm),
         destructive = true,
         onConfirm = onConfirm,
         onBack = onBack,

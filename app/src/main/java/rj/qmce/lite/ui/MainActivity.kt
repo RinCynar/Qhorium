@@ -48,6 +48,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.ComposeView
 import androidx.compose.ui.platform.ViewCompositionStrategy
@@ -218,12 +219,12 @@ private fun WearApp() {
         val toastText = when (reason) {
             Constants.LogoutReason.expired,
             Constants.LogoutReason.suspend,
-            -> "登录已过期，请重新登录"
+            -> context.getString(R.string.logout_reason_expired)
             Constants.LogoutReason.kicked,
             Constants.LogoutReason.secKicked,
             Constants.LogoutReason.forceLogout,
-            -> "账号已在其他设备登录，请重新登录"
-            else -> "请重新登录"
+            -> context.getString(R.string.logout_reason_kicked)
+            else -> context.getString(R.string.logout_reason_general)
         }
         Toast.makeText(context, toastText, Toast.LENGTH_LONG).show()
         selectedContact = null
@@ -800,7 +801,7 @@ private fun WearApp() {
                     }
                     composable("contactPicker") {
                         ContactPickerScreen(
-                            title = "转发给",
+                            title = stringResource(R.string.forward_to),
                             runtime = runtime,
                             contactsVm = contactsVm,
                             onSelect = { uid, uin, name ->
@@ -1443,7 +1444,7 @@ private fun WearApp() {
                                                 QmceApplication.endLoginTransition()
                                                 Toast.makeText(
                                                     context,
-                                                    "会话未就绪，请重试",
+                                                    context.getString(R.string.login_session_not_ready),
                                                     Toast.LENGTH_SHORT,
                                                 ).show()
                                             }
@@ -1661,7 +1662,11 @@ private fun QmceMainTimeText(
                     Icon(
                         imageVector = statusIcon,
                         contentDescription = onlineDesc
-                            ?: if (OnlineStatus.isOnline()) "在线" else "离线",
+                            ?: if (OnlineStatus.isOnline()) {
+                                stringResource(R.string.online_status_online)
+                            } else {
+                                stringResource(R.string.online_status_offline)
+                            },
                         tint = statusColor,
                         modifier = Modifier.size(12.dp),
                     )

@@ -12,9 +12,9 @@ fun SettingsClearChatCacheScreen(onConfirm: () -> Unit, onBack: () -> Unit) {
         elementId = OfficialReportBridge.ElementIds.EMPTY,
     ) { reportTarget ->
         QmceConfirmScreen(
-            title = "清理聊天缓存？",
-            detail = "图片、表情和其他聊天媒体会在需要时重新下载。",
-            confirmLabel = "清理",
+            title = androidx.compose.ui.res.stringResource(rj.qmce.lite.R.string.clear_chat_cache_title),
+            detail = androidx.compose.ui.res.stringResource(rj.qmce.lite.R.string.clear_chat_cache_detail),
+            confirmLabel = androidx.compose.ui.res.stringResource(rj.qmce.lite.R.string.clear_chat_cache_confirm),
             destructive = true,
             onConfirm = {
                 OfficialReportBridge.reportElementClick(

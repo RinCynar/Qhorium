@@ -14,6 +14,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.wear.compose.foundation.lazy.TransformingLazyColumn
 import androidx.wear.compose.foundation.lazy.rememberTransformingLazyColumnState
@@ -23,6 +24,7 @@ import androidx.wear.compose.material3.Text
 import androidx.wear.compose.material3.lazy.rememberTransformationSpec
 import androidx.wear.compose.material3.lazy.transformedHeight
 import mqq.app.AppRuntime
+import rj.qmce.lite.R
 import rj.qmce.lite.ui.wear.QmceScreenScaffold
 import rj.qmce.lite.ui.wear.SettingsInfoButton
 import rj.qmce.lite.ui.wear.SettingsListHeader
@@ -56,25 +58,25 @@ fun DataSettingsScreen(
     val appBytes = cacheState.appCacheBytes
     val totalBytes = cacheState.totalCacheBytes
     val kernelLabel = when {
-        cacheState.scanning -> "扫描中…"
+        cacheState.scanning -> stringResource(R.string.data_scanning)
         kernelBytes != null -> formatBytes(kernelBytes)
-        else -> "暂不可用"
+        else -> stringResource(R.string.data_unavailable)
     }
     val appLabel = when {
-        cacheState.scanning -> "扫描中…"
+        cacheState.scanning -> stringResource(R.string.data_scanning)
         appBytes != null -> formatBytes(appBytes)
-        else -> "暂不可用"
+        else -> stringResource(R.string.data_unavailable)
     }
     val totalLabel = when {
-        cacheState.scanning -> "扫描中…"
+        cacheState.scanning -> stringResource(R.string.data_scanning)
         totalBytes != null -> formatBytes(totalBytes)
-        else -> "暂不可用"
+        else -> stringResource(R.string.data_unavailable)
     }
     val clearSubtitle = when {
-        cacheState.clearing -> "正在清理…"
-        cacheState.scanning -> "正在统计占用…"
-        totalBytes != null -> "共约 $totalLabel，清除内核媒体与应用临时文件"
-        else -> "清除内核的聊天媒体缓存与应用临时文件"
+        cacheState.clearing -> stringResource(R.string.data_clearing)
+        cacheState.scanning -> stringResource(R.string.data_calculating_size)
+        totalBytes != null -> stringResource(R.string.data_clear_subtitle_with_size, totalLabel)
+        else -> stringResource(R.string.data_clear_subtitle_default)
     }
 
     QmceScreenScaffold(scrollState = listState) { contentPadding ->
@@ -85,14 +87,14 @@ fun DataSettingsScreen(
         ) {
             item(key = "data-header") {
                 SettingsListHeader(
-                    text = "数据",
+                    text = stringResource(R.string.settings_data),
                     transformation = SurfaceTransformation(transformationSpec),
                     modifier = Modifier.transformedHeight(this, transformationSpec),
                 )
             }
             item(key = "sec-sync") {
                 SettingsSubHeader(
-                    text = "同步",
+                    text = stringResource(R.string.data_sync_header),
                     transformation = SurfaceTransformation(transformationSpec),
                     modifier = Modifier.transformedHeight(this, transformationSpec),
                 )
@@ -100,8 +102,8 @@ fun DataSettingsScreen(
             item(key = "sync-messages") {
                 SettingsNavButton(
                     icon = Icons.Default.Sync,
-                    title = "同步消息列表",
-                    subtitle = "立即请求 NT 消息同步",
+                    title = stringResource(R.string.data_sync_messages),
+                    subtitle = stringResource(R.string.data_sync_messages_summary),
                     onClick = { myVm.syncMessages(chatListVm) },
                     transformation = SurfaceTransformation(transformationSpec),
                     modifier = Modifier.transformedHeight(this, transformationSpec),
@@ -110,8 +112,8 @@ fun DataSettingsScreen(
             item(key = "sync-contacts") {
                 SettingsNavButton(
                     icon = Icons.Default.Refresh,
-                    title = "刷新联系人",
-                    subtitle = "重新请求好友和分组数据",
+                    title = stringResource(R.string.data_refresh_contacts),
+                    subtitle = stringResource(R.string.data_refresh_contacts_summary),
                     onClick = { contactsVm.loadBuddies(runtime, forceRefresh = true) },
                     transformation = SurfaceTransformation(transformationSpec),
                     modifier = Modifier.transformedHeight(this, transformationSpec),
@@ -120,8 +122,8 @@ fun DataSettingsScreen(
             item(key = "sync-qzone") {
                 SettingsNavButton(
                     icon = Icons.Default.Cached,
-                    title = "刷新空间动态",
-                    subtitle = "重新请求最新空间动态",
+                    title = stringResource(R.string.data_refresh_qzone),
+                    subtitle = stringResource(R.string.data_refresh_qzone_summary),
                     onClick = { qZoneVm.loadFeeds(forceRefresh = true) },
                     transformation = SurfaceTransformation(transformationSpec),
                     modifier = Modifier.transformedHeight(this, transformationSpec),
@@ -142,14 +144,14 @@ fun DataSettingsScreen(
             }
             item(key = "sec-storage") {
                 SettingsSubHeader(
-                    text = "存储",
+                    text = stringResource(R.string.data_storage_header),
                     transformation = SurfaceTransformation(transformationSpec),
                     modifier = Modifier.transformedHeight(this, transformationSpec),
                 )
             }
             item(key = "storage-kernel-cache") {
                 SettingsInfoButton(
-                    title = "内核聊天缓存",
+                    title = stringResource(R.string.data_kernel_cache),
                     subtitle = kernelLabel,
                     transformation = SurfaceTransformation(transformationSpec),
                     modifier = Modifier.transformedHeight(this, transformationSpec),
@@ -157,7 +159,7 @@ fun DataSettingsScreen(
             }
             item(key = "storage-app-cache") {
                 SettingsInfoButton(
-                    title = "应用临时目录",
+                    title = stringResource(R.string.data_app_temp),
                     subtitle = appLabel,
                     transformation = SurfaceTransformation(transformationSpec),
                     modifier = Modifier.transformedHeight(this, transformationSpec),
@@ -165,7 +167,7 @@ fun DataSettingsScreen(
             }
             item(key = "storage-total-cache") {
                 SettingsInfoButton(
-                    title = "合计占用",
+                    title = stringResource(R.string.data_total_cache),
                     subtitle = totalLabel,
                     transformation = SurfaceTransformation(transformationSpec),
                     modifier = Modifier.transformedHeight(this, transformationSpec),
@@ -187,7 +189,7 @@ fun DataSettingsScreen(
             item(key = "storage-clear-cache") {
                 SettingsNavButton(
                     icon = Icons.Default.DeleteSweep,
-                    title = "清理聊天缓存",
+                    title = stringResource(R.string.data_clear_chat_cache),
                     subtitle = clearSubtitle,
                     onClick = {
                         if (!cacheState.clearing && !cacheState.scanning) {

@@ -45,6 +45,7 @@ import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.colorResource
 import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
@@ -217,7 +218,7 @@ private fun WelcomeGuide(
                     ) {
                         Icon(
                             imageVector = Icons.AutoMirrored.Filled.ArrowForward,
-                            contentDescription = "下一步",
+                            contentDescription = stringResource(R.string.login_next),
                             modifier = Modifier.size(16.dp),
                             tint = scheme.onPrimary,
                         )
@@ -234,7 +235,7 @@ private fun WelcomeGuide(
                 horizontalAlignment = Alignment.CenterHorizontally,
             ) {
                 Text(
-                    "欢迎使用",
+                    stringResource(R.string.login_welcome),
                     style = MaterialTheme.typography.titleLarge,
                     fontWeight = FontWeight.Bold,
                     color = scheme.onBackground,
@@ -302,7 +303,7 @@ private fun QrLoginGuide(
                             modifier = Modifier.fillMaxWidth(),
                             buttonSize = EdgeButtonSize.Large,
                             enabled = userAgreement && usageAgreement,
-                        ) { Text("登陆") }
+                        ) { Text(stringResource(R.string.login_button)) }
                     }
                 }
             }
@@ -319,7 +320,7 @@ private fun QrLoginGuide(
                             modifier = Modifier.size(20.dp),
                         )
                         Spacer(Modifier.width(6.dp))
-                        Text("错误信息")
+                        Text(stringResource(R.string.login_error_info))
                     }
                 }
             }
@@ -336,7 +337,7 @@ private fun QrLoginGuide(
                             modifier = Modifier.size(20.dp),
                         )
                         Spacer(Modifier.width(6.dp))
-                        Text("重新获取")
+                        Text(stringResource(R.string.login_retry))
                     }
                 }
             }
@@ -397,7 +398,7 @@ private fun QrCodeContent(
     )
     Spacer(Modifier.height(8.dp))
     Text(
-        "登录 QQ 账号",
+        stringResource(R.string.login_title),
         style = MaterialTheme.typography.titleMedium,
         fontWeight = FontWeight.Bold,
         textAlign = TextAlign.Center,
@@ -411,13 +412,13 @@ private fun QrCodeContent(
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
         Text(
-            "请使用手机 QQ 扫码",
+            stringResource(R.string.login_scan_instruction_1),
             style = MaterialTheme.typography.bodySmall,
             color = scheme.onSurface,
             textAlign = TextAlign.Center,
         )
         Text(
-            "扫码登录",
+            stringResource(R.string.login_scan_instruction_2),
             style = MaterialTheme.typography.bodySmall,
             color = scheme.onSurface,
             textAlign = TextAlign.Center,
@@ -433,7 +434,7 @@ private fun QrCodeContent(
     ) {
         Image(
             bitmap = qrBitmap.asImageBitmap(),
-            contentDescription = "登录二维码",
+            contentDescription = stringResource(R.string.login_qr_code_desc),
             modifier = Modifier.fillMaxSize(),
             contentScale = ContentScale.Fit,
         )
@@ -441,7 +442,7 @@ private fun QrCodeContent(
     if (remainingSec != null) {
         Spacer(Modifier.height(8.dp))
         Text(
-            "剩余 ${remainingSec}s",
+            stringResource(R.string.login_remaining_sec, remainingSec),
             style = MaterialTheme.typography.titleSmall,
             fontWeight = FontWeight.Bold,
             color = scheme.onSurface,
@@ -472,7 +473,7 @@ private fun QrCodeContent(
         },
     ) {
         Text(
-            "刷新登录二维码",
+            stringResource(R.string.login_refresh_qr),
             style = MaterialTheme.typography.bodySmall,
             color = scheme.onSurface,
         )
@@ -485,7 +486,7 @@ private fun LoginExpiredContent() {
     LoginGuideHeaderIcon()
     Spacer(Modifier.height(18.dp))
     Text(
-        "二维码已过期",
+        stringResource(R.string.login_qr_expired),
         style = MaterialTheme.typography.titleMedium,
         fontWeight = FontWeight.Bold,
         textAlign = TextAlign.Center,
@@ -493,7 +494,7 @@ private fun LoginExpiredContent() {
     )
     Spacer(Modifier.height(8.dp))
     Text(
-        "请点击下方重新获取",
+        stringResource(R.string.login_qr_expired_hint),
         style = MaterialTheme.typography.bodySmall,
         textAlign = TextAlign.Center,
         color = scheme.onSurfaceVariant,
@@ -517,12 +518,12 @@ private fun LoginLoadingContent(
 ) {
     val scheme = MaterialTheme.colorScheme
     val title = when (uiState) {
-        is AuthViewModel.LoginUiState.Preparing -> "正在准备登录"
-        is AuthViewModel.LoginUiState.RequestingQr -> "正在获取二维码"
-        is AuthViewModel.LoginUiState.WaitingPhoneConfirm -> "已扫码，请在手机确认"
-        is AuthViewModel.LoginUiState.ExchangingTicket -> "正在换取登录票据"
-        is AuthViewModel.LoginUiState.Binding -> "正在完成登录"
-        else -> statusText.ifBlank { "请稍候" }
+        is AuthViewModel.LoginUiState.Preparing -> stringResource(R.string.login_status_preparing)
+        is AuthViewModel.LoginUiState.RequestingQr -> stringResource(R.string.login_status_requesting_qr)
+        is AuthViewModel.LoginUiState.WaitingPhoneConfirm -> stringResource(R.string.login_status_waiting_phone)
+        is AuthViewModel.LoginUiState.ExchangingTicket -> stringResource(R.string.login_status_exchanging_ticket)
+        is AuthViewModel.LoginUiState.Binding -> stringResource(R.string.login_status_binding)
+        else -> statusText.ifBlank { stringResource(R.string.login_status_please_wait) }
     }
     QhoriumLogo(56.dp)
     Spacer(Modifier.height(16.dp))
@@ -572,7 +573,7 @@ private fun LoginErrorWarning() {
     }
     Spacer(Modifier.height(14.dp))
     Text(
-        "登录出错 请联系开发者",
+        stringResource(R.string.login_error_contact),
         style = MaterialTheme.typography.bodyMedium,
         fontWeight = FontWeight.Medium,
         textAlign = TextAlign.Center,
@@ -595,14 +596,14 @@ private fun LoginConfirmContent(
     QhoriumLogo(72.dp)
     Spacer(Modifier.height(10.dp))
     Text(
-        "登录用户名",
+        stringResource(R.string.login_username_label),
         style = MaterialTheme.typography.titleMedium,
         fontWeight = FontWeight.Bold,
         textAlign = TextAlign.Center,
     )
     Spacer(Modifier.height(4.dp))
     Text(
-        account?.takeIf { it.isNotBlank() } ?: statusText.ifBlank { "等待手机确认" },
+        account?.takeIf { it.isNotBlank() } ?: statusText.ifBlank { stringResource(R.string.login_status_waiting_phone_confirm) },
         style = MaterialTheme.typography.bodyMedium,
         color = scheme.onSurfaceVariant,
         textAlign = TextAlign.Center,
@@ -611,21 +612,21 @@ private fun LoginConfirmContent(
     SplitCheckboxButton(
         checked = userAgreement,
         onCheckedChange = onUserAgreementChanged,
-        toggleContentDescription = "用户协议",
+        toggleContentDescription = stringResource(R.string.login_user_agreement),
         onContainerClick = { onUserAgreementChanged(!userAgreement) },
         modifier = Modifier.fillMaxWidth(),
-        label = { Text("已确认接受") },
-        secondaryLabel = { Text("用户协议") },
+        label = { Text(stringResource(R.string.login_agreement_accepted)) },
+        secondaryLabel = { Text(stringResource(R.string.login_user_agreement)) },
     )
     Spacer(Modifier.height(6.dp))
     SplitCheckboxButton(
         checked = usageAgreement,
         onCheckedChange = onUsageAgreementChanged,
-        toggleContentDescription = "使用协议",
+        toggleContentDescription = stringResource(R.string.login_usage_agreement),
         onContainerClick = { onUsageAgreementChanged(!usageAgreement) },
         modifier = Modifier.fillMaxWidth(),
-        label = { Text("已确认接受") },
-        secondaryLabel = { Text("使用协议") },
+        label = { Text(stringResource(R.string.login_agreement_accepted)) },
+        secondaryLabel = { Text(stringResource(R.string.login_usage_agreement)) },
     )
 }
 
@@ -640,13 +641,14 @@ private fun LoginErrorDetailScreen(
     val context = LocalContext.current
     val transformationSpec = rememberTransformationSpec()
     val scheme = MaterialTheme.colorScheme
+    val fallbackDetail = stringResource(R.string.login_error_no_detail)
     val detail = buildString {
         append(message)
         if (logText.isNotBlank()) {
             append("\n\n")
             append(logText)
         }
-    }.ifBlank { "暂无详细报错" }
+    }.ifBlank { fallbackDetail }
     GuideScrollColumn {
         item(key = "error-body") {
             Box(
@@ -668,8 +670,8 @@ private fun LoginErrorDetailScreen(
         item(key = "error-relogin") {
             GuideActionButton(
                 icon = Icons.Default.Refresh,
-                title = "重新登录",
-                subtitle = "返回登录界面",
+                title = stringResource(R.string.login_relogin),
+                subtitle = stringResource(R.string.login_return_to_login),
                 onClick = onRelogin,
                 modifier = Modifier
                     .transformedHeight(this, transformationSpec)
@@ -680,14 +682,14 @@ private fun LoginErrorDetailScreen(
         item(key = "error-copy") {
             GuideActionButton(
                 icon = Icons.Default.ContentCopy,
-                title = "复制报错信息",
-                subtitle = "发送给开发者",
-                enabled = detail != "暂无详细报错",
+                title = stringResource(R.string.login_copy_error),
+                subtitle = stringResource(R.string.login_send_to_developer),
+                enabled = detail != fallbackDetail,
                 onClick = {
                     val clipboard =
                         context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
                     clipboard.setPrimaryClip(ClipData.newPlainText("qhorium-login-error", detail))
-                    Toast.makeText(context, "已复制", Toast.LENGTH_SHORT).show()
+                    Toast.makeText(context, context.getString(R.string.copied_to_clipboard), Toast.LENGTH_SHORT).show()
                 },
                 modifier = Modifier
                     .transformedHeight(this, transformationSpec)
