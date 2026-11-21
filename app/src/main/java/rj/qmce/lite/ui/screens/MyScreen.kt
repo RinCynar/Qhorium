@@ -1,18 +1,24 @@
 package rj.qmce.lite.ui.screens
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.Logout
+import androidx.compose.material.icons.filled.AccountCircle
+import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.PowerSettingsNew
 import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material.icons.filled.Settings
@@ -26,8 +32,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.graphicsLayer
-import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
@@ -37,38 +41,46 @@ import androidx.wear.compose.foundation.lazy.TransformingLazyColumn
 import androidx.wear.compose.foundation.lazy.rememberTransformingLazyColumnState
 import androidx.wear.compose.material3.Button
 import androidx.wear.compose.material3.ButtonDefaults
+import androidx.wear.compose.material3.Card
+import androidx.wear.compose.material3.CardDefaults
 import androidx.wear.compose.material3.CircularProgressIndicator
 import androidx.wear.compose.material3.Icon
 import androidx.wear.compose.material3.MaterialTheme
-import rj.qmce.lite.ui.wear.QmceScreenScaffold
 import androidx.wear.compose.material3.SurfaceTransformation
 import androidx.wear.compose.material3.Text
-import androidx.wear.compose.material3.TextDefaults
 import androidx.wear.compose.material3.lazy.rememberTransformationSpec
 import androidx.wear.compose.material3.lazy.transformedHeight
 import coil3.compose.AsyncImage
 import rj.qmce.lite.data.reporting.OfficialReportBridge
 import rj.qmce.lite.data.reporting.OfficialReportTargetBox
+import rj.qmce.lite.ui.MyUiCopy
+import rj.qmce.lite.ui.wear.QmceScreenScaffold
 import rj.qmce.lite.viewmodel.MyViewModel
 import java.io.File
 
 @Composable
 fun MyScreen(
     uin: String,
+    onOpenProfileEdit: () -> Unit,
+    onOpenAccountManagement: () -> Unit,
     onOpenSettings: () -> Unit,
     onOpenLogoutConfirmation: () -> Unit,
     onForceExit: () -> Unit,
     vm: MyViewModel = viewModel(),
 ) {
     val profile by vm.profile.collectAsState()
+    val savedAccounts by vm.savedAccounts.collectAsState()
     val operationStatus by vm.operationStatus.collectAsState()
     var avatarIndex by remember(profile.uin, profile.avatarPath) { mutableIntStateOf(0) }
     val avatarModel = profile.avatarPath.takeIf { it.isNotBlank() }?.let(::File)
         ?: profile.avatarUrls.getOrNull(avatarIndex)
     val listState = rememberTransformingLazyColumnState()
     val transformationSpec = rememberTransformationSpec()
+    val scheme = MaterialTheme.colorScheme
 
-    LaunchedEffect(uin) { vm.load(uin) }
+    LaunchedEffect(uin) {
+        vm.load(uin)
+    }
 
     QmceScreenScaffold(scrollState = listState) { contentPadding ->
         TransformingLazyColumn(
@@ -76,12 +88,18 @@ fun MyScreen(
             contentPadding = contentPadding,
             modifier = Modifier.fillMaxSize(),
         ) {
-            item(key = "my-profile") {
-                Box(
+            // 1. User Profile Card (tappable)
+            item(key = "my-profile-card") {
+                Card(
+                    onClick = onOpenProfileEdit,
                     modifier = Modifier
                         .fillMaxWidth()
                         .transformedHeight(this, transformationSpec)
-                        .minimumVerticalContentPadding(TextDefaults.minimumTopListContentPadding),
+                        .padding(horizontal = 8.dp, vertical = 4.dp),
+                    colors = CardDefaults.cardColors(
+                        containerColor = scheme.surfaceContainerHigh,
+                    ),
+                    contentPadding = PaddingValues(12.dp),
                 ) {
                     ProfileHeader(
                         profile = profile,
@@ -92,33 +110,32 @@ fun MyScreen(
                     )
                 }
             }
-            item(key = "my-refresh-profile") {
-                val params = mapOf("function_name" to "刷新资料")
-                OfficialReportTargetBox(
-                    key = "my:refresh-profile",
+
+            // 2. Account Management Card
+            item(key = "my-account-management") {
+                Button(
+                    onClick = onOpenAccountManagement,
                     modifier = Modifier
                         .fillMaxWidth()
-                        .transformedHeight(this, transformationSpec),
-                    elementId = OfficialReportBridge.ElementIds.FEATURE_ENTRY,
-                    params = params,
-                ) { reportTarget ->
-                    MyActionRow(
-                        icon = Icons.Default.Refresh,
-                        title = "刷新资料",
-                        subtitle = if (profile.refreshing) "正在请求最新资料" else "同步昵称、签名和头像缓存",
-                        onClick = {
-                            OfficialReportBridge.reportElementClick(
-                                target = reportTarget,
-                                elementId = OfficialReportBridge.ElementIds.FEATURE_ENTRY,
-                                params = params,
-                            )
-                            vm.load(uin, forceRefresh = true)
-                        },
-                        modifier = Modifier.fillMaxWidth(),
-                        transformation = SurfaceTransformation(transformationSpec),
-                    )
+                        .transformedHeight(this, transformationSpec)
+                        .padding(horizontal = 8.dp, vertical = 2.dp),
+                    transformation = SurfaceTransformation(transformationSpec),
+                    colors = ButtonDefaults.filledTonalButtonColors(),
+                    contentPadding = ButtonDefaults.ButtonWithLargeIconContentPadding,
+                    icon = { Icon(Icons.Default.AccountCircle, contentDescription = null) },
+                    secondaryLabel = {
+                        Text(
+                            MyUiCopy.accountManagementSubtitle(savedAccounts.size.coerceAtLeast(1)),
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                        )
+                    },
+                ) {
+                    Text(MyUiCopy.accountManagementTitle(), fontWeight = FontWeight.Medium, maxLines = 1)
                 }
             }
+
+            // 3. Settings Card
             item(key = "my-settings") {
                 val params = mapOf("function_name" to "设置")
                 OfficialReportTargetBox(
@@ -129,10 +146,7 @@ fun MyScreen(
                     elementId = OfficialReportBridge.ElementIds.FEATURE_ENTRY,
                     params = params,
                 ) { reportTarget ->
-                    MyActionRow(
-                        icon = Icons.Default.Settings,
-                        title = "设置",
-                        subtitle = "显示、交互、同步与存储管理",
+                    Button(
                         onClick = {
                             OfficialReportBridge.reportElementClick(
                                 target = reportTarget,
@@ -141,81 +155,129 @@ fun MyScreen(
                             )
                             onOpenSettings()
                         },
-                        modifier = Modifier.fillMaxWidth(),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = 8.dp, vertical = 2.dp),
                         transformation = SurfaceTransformation(transformationSpec),
-                    )
+                        colors = ButtonDefaults.filledTonalButtonColors(),
+                        contentPadding = ButtonDefaults.ButtonWithLargeIconContentPadding,
+                        icon = { Icon(Icons.Default.Settings, contentDescription = null) },
+                        secondaryLabel = {
+                            Text(
+                                MyUiCopy.settingsSubtitle(),
+                                maxLines = 2,
+                                overflow = TextOverflow.Ellipsis,
+                            )
+                        },
+                    ) {
+                        Text(MyUiCopy.settingsTitle(), fontWeight = FontWeight.Medium, maxLines = 1)
+                    }
                 }
             }
-            item(key = "my-account-label") {
-                Text(
-                    "账号",
-                    style = MaterialTheme.typography.titleSmall,
-                    color = MaterialTheme.colorScheme.primary,
+
+            // 4. Bottom row of three icon buttons (matching Contacts top-button size)
+            item(key = "my-bottom-actions") {
+                Row(
                     modifier = Modifier
                         .fillMaxWidth()
                         .transformedHeight(this, transformationSpec)
-                        .padding(horizontal = 16.dp, vertical = 5.dp),
-                )
-            }
-            item(key = "my-force-exit") {
-                val params = mapOf("function_name" to "强制退出")
-                OfficialReportTargetBox(
-                    key = "my:force-exit",
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .transformedHeight(this, transformationSpec),
-                    elementId = OfficialReportBridge.ElementIds.FEATURE_ENTRY,
-                    params = params,
-                ) { reportTarget ->
-                    MyActionRow(
-                        icon = Icons.Default.PowerSettingsNew,
-                        title = "强制退出",
-                        subtitle = "立即终止 Qhorium，不清理登录数据",
+                        .padding(horizontal = 8.dp, vertical = 6.dp),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    // Refresh profile
+                    Button(
                         onClick = {
                             OfficialReportBridge.reportElementClick(
-                                target = reportTarget,
+                                target = "my:refresh-profile",
                                 elementId = OfficialReportBridge.ElementIds.FEATURE_ENTRY,
-                                params = params,
+                                params = mapOf("function_name" to "刷新资料"),
+                            )
+                            vm.load(uin, forceRefresh = true)
+                        },
+                        colors = ButtonDefaults.filledTonalButtonColors(),
+                        modifier = Modifier
+                            .weight(1f)
+                            .height(48.dp),
+                        shape = RoundedCornerShape(24.dp),
+                        contentPadding = PaddingValues(0.dp),
+                    ) {
+                        Box(
+                            modifier = Modifier.fillMaxSize(),
+                            contentAlignment = Alignment.Center,
+                        ) {
+                            Icon(
+                                imageVector = Icons.Default.Refresh,
+                                contentDescription = MyUiCopy.refreshProfile(),
+                                modifier = Modifier.size(24.dp),
+                            )
+                        }
+                    }
+
+                    // Force exit
+                    Button(
+                        onClick = {
+                            OfficialReportBridge.reportElementClick(
+                                target = "my:force-exit",
+                                elementId = OfficialReportBridge.ElementIds.FEATURE_ENTRY,
+                                params = mapOf("function_name" to "强制退出"),
                             )
                             onForceExit()
                         },
-                        modifier = Modifier.fillMaxWidth(),
-                        transformation = SurfaceTransformation(transformationSpec),
-                    )
-                }
-            }
-            item(key = "my-logout") {
-                val params = mapOf("function_name" to "退出登录")
-                OfficialReportTargetBox(
-                    key = "my:logout",
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .transformedHeight(this, transformationSpec),
-                    elementId = OfficialReportBridge.ElementIds.FEATURE_ENTRY,
-                    params = params,
-                ) { reportTarget ->
-                    MyActionRow(
-                        icon = Icons.AutoMirrored.Filled.Logout,
-                        title = "退出登录",
-                        subtitle = "清理本机登录状态后返回登录页",
+                        colors = ButtonDefaults.filledTonalButtonColors(),
+                        modifier = Modifier
+                            .weight(1f)
+                            .height(48.dp),
+                        shape = RoundedCornerShape(24.dp),
+                        contentPadding = PaddingValues(0.dp),
+                    ) {
+                        Box(
+                            modifier = Modifier.fillMaxSize(),
+                            contentAlignment = Alignment.Center,
+                        ) {
+                            Icon(
+                                imageVector = Icons.Default.PowerSettingsNew,
+                                contentDescription = MyUiCopy.forceExit(),
+                                modifier = Modifier.size(24.dp),
+                            )
+                        }
+                    }
+
+                    // Log out
+                    Button(
                         onClick = {
                             OfficialReportBridge.reportElementClick(
-                                target = reportTarget,
+                                target = "my:logout",
                                 elementId = OfficialReportBridge.ElementIds.FEATURE_ENTRY,
-                                params = params,
+                                params = mapOf("function_name" to "退出登录"),
                             )
                             onOpenLogoutConfirmation()
                         },
-                        modifier = Modifier.fillMaxWidth(),
-                        transformation = SurfaceTransformation(transformationSpec),
-                    )
+                        colors = ButtonDefaults.filledTonalButtonColors(),
+                        modifier = Modifier
+                            .weight(1f)
+                            .height(48.dp),
+                        shape = RoundedCornerShape(24.dp),
+                        contentPadding = PaddingValues(0.dp),
+                    ) {
+                        Box(
+                            modifier = Modifier.fillMaxSize(),
+                            contentAlignment = Alignment.Center,
+                        ) {
+                            Icon(
+                                imageVector = Icons.AutoMirrored.Filled.Logout,
+                                contentDescription = MyUiCopy.logout(),
+                                modifier = Modifier.size(24.dp),
+                            )
+                        }
+                    }
                 }
             }
+
             if (operationStatus.isNotBlank()) {
                 item(key = "my-operation-status") {
                     Text(
                         operationStatus,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        color = scheme.onSurfaceVariant,
                         style = MaterialTheme.typography.bodySmall,
                         modifier = Modifier
                             .fillMaxWidth()
@@ -236,9 +298,7 @@ private fun ProfileHeader(
 ) {
     val scheme = MaterialTheme.colorScheme
     Row(
-        modifier = Modifier
-            .fillMaxWidth()
-            .padding(horizontal = 16.dp, vertical = 8.dp),
+        modifier = Modifier.fillMaxWidth(),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Box(
@@ -251,7 +311,7 @@ private fun ProfileHeader(
             if (avatarModel != null) {
                 AsyncImage(
                     model = avatarModel,
-                    contentDescription = "头像",
+                    contentDescription = MyUiCopy.editAvatar(),
                     modifier = Modifier.fillMaxSize(),
                     contentScale = ContentScale.Crop,
                     onError = { onAvatarError() },
@@ -280,9 +340,9 @@ private fun ProfileHeader(
                 }
             }
             Text(
-                "QQ：${profile.uin}",
+                MyUiCopy.accountId(profile.uin),
                 style = MaterialTheme.typography.bodySmall,
-                color = scheme.onSurfaceVariant
+                color = scheme.onSurfaceVariant,
             )
             if (profile.signature.isNotBlank()) {
                 Text(
@@ -292,37 +352,21 @@ private fun ProfileHeader(
                     maxLines = 2,
                     overflow = TextOverflow.Ellipsis,
                 )
-            }
-        }
-    }
-}
-
-@Composable
-private fun MyActionRow(
-    icon: ImageVector,
-    title: String,
-    subtitle: String? = null,
-    onClick: () -> Unit,
-    modifier: Modifier,
-    transformation: SurfaceTransformation,
-) {
-    Button(
-        onClick = onClick,
-        modifier = modifier
-            .fillMaxWidth()
-            .padding(horizontal = 8.dp, vertical = 2.dp),
-        transformation = transformation,
-        colors = ButtonDefaults.filledTonalButtonColors(),
-        contentPadding = ButtonDefaults.ButtonWithLargeIconContentPadding,
-        icon = { Icon(icon, contentDescription = null) },
-        secondaryLabel = subtitle?.let {
-            {
+            } else {
                 Text(
-                    it,
-                    maxLines = 2,
-                    overflow = TextOverflow.Ellipsis
+                    MyUiCopy.noSignature(),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = scheme.outline,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
                 )
             }
-        },
-    ) { Text(title, fontWeight = FontWeight.Medium, maxLines = 1) }
+        }
+        Icon(
+            imageVector = Icons.Default.Edit,
+            contentDescription = null,
+            tint = scheme.onSurfaceVariant,
+            modifier = Modifier.size(18.dp),
+        )
+    }
 }

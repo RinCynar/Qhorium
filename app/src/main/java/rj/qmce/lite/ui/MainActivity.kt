@@ -86,7 +86,10 @@ import rj.qmce.lite.data.reporting.OfficialReportBridge
 import rj.qmce.lite.data.reporting.OfficialReportLifecycle
 import rj.qmce.lite.data.reporting.OfficialReportPage
 import rj.qmce.lite.kernel.KernelBridge
+import java.io.File
+import rj.qmce.lite.ui.MyUiCopy
 import rj.qmce.lite.ui.screens.AboutScreen
+import rj.qmce.lite.ui.screens.AccountManagementScreen
 import rj.qmce.lite.ui.screens.AppearanceSettingsScreen
 import rj.qmce.lite.ui.screens.BackgroundSettingsScreen
 import rj.qmce.lite.ui.screens.ChatDetailScreen
@@ -118,6 +121,7 @@ import rj.qmce.lite.ui.screens.QZoneCommentScreen
 import rj.qmce.lite.ui.screens.QZoneComposerScreen
 import rj.qmce.lite.ui.screens.QZoneFeedDetailScreen
 import rj.qmce.lite.ui.screens.ProfileScreen
+import rj.qmce.lite.ui.screens.ProfileEditScreen
 import rj.qmce.lite.ui.screens.GroupInfoScreen
 import rj.qmce.lite.ui.screens.GroupManagementScreen
 import rj.qmce.lite.ui.screens.GroupMemberProfileScreen
@@ -191,6 +195,7 @@ private fun WearApp() {
     var qZoneDraft by remember { mutableStateOf("") }
     var qZoneUris by remember { mutableStateOf<List<Uri>>(emptyList()) }
     var qZonePickerUris by remember { mutableStateOf<List<Uri>>(emptyList()) }
+    var avatarPickerUris by remember { mutableStateOf<List<Uri>>(emptyList()) }
     var qZoneCommentTarget by remember { mutableStateOf<QZoneViewModel.FeedItem?>(null) }
     var qZoneCommentDraft by remember { mutableStateOf("") }
     var qZoneDetailTarget by remember { mutableStateOf<QZoneViewModel.FeedItem?>(null) }
@@ -466,6 +471,13 @@ private fun WearApp() {
                         navController.navigate("qzoneImagePicker") { launchSingleTop = true }
                     }
                 }
+                val avatarPermissionLauncher = rememberLauncherForActivityResult(
+                    ActivityResultContracts.RequestMultiplePermissions(),
+                ) {
+                    if (hasQZoneGalleryAccess(context)) {
+                        navController.navigate("avatarPicker") { launchSingleTop = true }
+                    }
+                }
                 OfficialReportLifecycle(officialPageId)
                 val deepLinkTick by QmceDeepLinks.tick.collectAsState()
                 LaunchedEffect(isLoggedIn, deepLinkTick, currentNavRoute) {
@@ -551,6 +563,12 @@ private fun WearApp() {
                                 },
                                 onOpenContactsSort = {
                                     navController.navigate("contactsSort") { launchSingleTop = true }
+                                },
+                                onOpenProfileEdit = {
+                                    navController.navigate("profileEdit") { launchSingleTop = true }
+                                },
+                                onOpenAccountManagement = {
+                                    navController.navigate("accountManagement") { launchSingleTop = true }
                                 },
                                 onOpenSettings = {
                                     navController.navigate("settings") { launchSingleTop = true }
@@ -1199,6 +1217,195 @@ private fun WearApp() {
                     composable("about") {
                         AboutScreen(onBack = { navController.popBackStack() })
                     }
+                    composable("profileEdit") {
+                        ProfileEditScreen(
+                            uin = loggedUin,
+                            vm = myVm,
+                            onOpenAvatarPicker = {
+                                if (hasQZoneGalleryAccess(context)) {
+                                    navController.navigate("avatarPicker") { launchSingleTop = true }
+                                } else {
+                                    avatarPermissionLauncher.launch(qZoneGalleryPermissions())
+                                }
+                            },
+                        )
+                    }
+                    composable("avatarPicker") {
+                        LocalImagePickerScreen(
+                            existingUris = emptySet(),
+                            selectedUris = avatarPickerUris.map(Uri::toString),
+                            onSelectionChange = { uris -> avatarPickerUris = uris },
+                            onDismiss = { navController.popBackStack() },
+                            onConfirm = { uris ->
+                                val firstUri = uris.firstOrNull()
+                                avatarPickerUris = emptyList()
+                                navController.popBackStack()
+                                if (firstUri != null) {
+                                    loginEnterScope.launch(Dispatchers.IO) {
+                                        val avatarFile = File(
+                                            context.cacheDir,
+                                            "avatar_upload_${System.currentTimeMillis()}.jpg",
+                                        )
+                                        try {
+                                            context.contentResolver.openInputStream(firstUri)?.use { input ->
+                                                avatarFile.outputStream().use { output ->
+                                                    input.copyTo(output)
+                                                }
+                                            }
+                                            withContext(Dispatchers.Main) {
+                                                myVm.updateAvatar(loggedUin, avatarFile.absolutePath) { success, errMsg ->
+                                                    if (success) {
+                                                        Toast.makeText(
+                                                            context,
+                                                            MyUiCopy.statusUpdateSuccess(),
+                                                            Toast.LENGTH_SHORT,
+                                                        ).show()
+                                                    } else {
+                                                        Toast.makeText(
+                                                            context,
+                                                            errMsg ?: MyUiCopy.statusUpdateFailed(),
+                                                            Toast.LENGTH_SHORT,
+                                                        ).show()
+                                                    }
+                                                }
+                                            }
+                                        } catch (e: Exception) {
+                                            Log.e("QMCE", "Failed to copy avatar uri: $firstUri", e)
+                                        }
+                                    }
+                                }
+                            },
+                            reportQZoneElements = false,
+                        )
+                    }
+                    composable("accountManagement") {
+                        AccountManagementScreen(
+                            currentUin = loggedUin,
+                            vm = myVm,
+                            onOpenAddAccount = {
+                                navController.navigate("accountAddLogin") { launchSingleTop = true }
+                            },
+                            onSwitchAccount = { targetUin ->
+                                if (targetUin == loggedUin) return@AccountManagementScreen
+                                val targetAccount = LoginPrefs.switchAccount(context, targetUin)
+                                if (targetAccount != null) {
+                                    loginEnterScope.launch {
+                                        withContext(Dispatchers.IO) {
+                                            try {
+                                                runtime?.userLogoutReleaseData()
+                                            } catch (e: Exception) {
+                                                Log.w("QMCE", "Error releasing user data on switch: $e")
+                                            }
+                                            QmceApplication.resetRuntimeAfterLogout()
+                                            KernelBridge.resetAfterLogout()
+
+                                            val bindResult = KernelBridge.bindLoggedInAccount(
+                                                targetAccount.uin,
+                                                targetAccount,
+                                                waitForReady = true,
+                                            )
+                                            val rt = QmceApplication.ensureRuntime()
+                                            var coreReady = KernelBridge.areCoreServicesReady()
+                                            if (!coreReady) {
+                                                coreReady = KernelBridge.awaitCoreServices(
+                                                    timeoutMillis = 30_000,
+                                                    runtimeOverride = rt,
+                                                )
+                                            }
+                                            if (!coreReady) {
+                                                coreReady = KernelBridge.retryCoreServices(
+                                                    timeoutMillis = 15_000,
+                                                    runtimeOverride = rt,
+                                                )
+                                            }
+                                            withContext(Dispatchers.Main) {
+                                                if (coreReady && QmceApplication.markLoginEstablished()) {
+                                                    runtime = QmceApplication.ensureRuntime() ?: rt
+                                                    loggedUin = targetAccount.uin
+                                                    isLoggedIn = true
+                                                    myVm.load(targetAccount.uin, forceRefresh = true)
+                                                    myVm.refreshSavedAccounts(context)
+                                                    navController.popBackStack("main", inclusive = false)
+                                                    Toast.makeText(
+                                                        context,
+                                                        MyUiCopy.statusSwitchSuccess(),
+                                                        Toast.LENGTH_SHORT,
+                                                    ).show()
+                                                } else {
+                                                    Toast.makeText(
+                                                        context,
+                                                        MyUiCopy.statusSwitchFailed(),
+                                                        Toast.LENGTH_SHORT,
+                                                    ).show()
+                                                }
+                                            }
+                                        }
+                                    }
+                                }
+                            },
+                        )
+                    }
+                    composable("accountAddLogin") {
+                        LoginScreen(
+                            startAtQr = true,
+                            onPageIdChanged = {},
+                            onDismiss = {
+                                navController.popBackStack()
+                            },
+                            onLoginSuccess = { uin, account ->
+                                loginEnterScope.launch {
+                                    withContext(Dispatchers.IO) {
+                                        LoginPrefs.saveAccount(context, account)
+                                        val rt = QmceApplication.ensureRuntime()
+                                        var coreReady = KernelBridge.areCoreServicesReady()
+                                        if (!coreReady) {
+                                            coreReady = KernelBridge.awaitCoreServices(
+                                                timeoutMillis = 30_000,
+                                                runtimeOverride = rt,
+                                            )
+                                        }
+                                        if (!coreReady) {
+                                            coreReady = KernelBridge.retryCoreServices(
+                                                timeoutMillis = 15_000,
+                                                runtimeOverride = rt,
+                                            )
+                                        }
+                                        if (!coreReady) {
+                                            Log.w("QMCE", "ui: add-account login blocked, kernel not ready uin=$uin")
+                                            withContext(Dispatchers.Main) {
+                                                QmceApplication.endLoginTransition()
+                                                Toast.makeText(
+                                                    context,
+                                                    MyUiCopy.statusSessionNotReady(),
+                                                    Toast.LENGTH_SHORT,
+                                                ).show()
+                                            }
+                                            return@withContext
+                                        }
+                                        withContext(Dispatchers.Main) {
+                                            val prefsStillValid = LoginPrefs.loadAccount(context) != null
+                                            val entered = prefsStillValid && QmceApplication.markLoginEstablished()
+                                            if (entered) {
+                                                runtime = QmceApplication.ensureRuntime() ?: rt
+                                                loggedUin = uin
+                                                isLoggedIn = true
+                                                preferLoginQr = false
+                                                myVm.load(uin, forceRefresh = true)
+                                                myVm.refreshSavedAccounts(context)
+                                                navController.popBackStack("main", inclusive = false)
+                                            } else {
+                                                Toast.makeText(
+                                                    context,
+                                                    MyUiCopy.statusLoginFailed(),
+                                                    Toast.LENGTH_SHORT,
+                                                ).show()
+                                            }
+                                        }
+                                    }
+                                }
+                            },
+                        )
+                    }
                 }
             } else {
                 OfficialReportPage(loginPageId) {
@@ -1296,11 +1503,13 @@ private fun officialPageId(route: String?, mainPage: Int): String? = when (route
     "voiceRecord" -> null
     "qzoneFeedDetail", "qzoneComment" -> OfficialReportBridge.PageIds.DYNAMIC_INFORMATION
     "qzoneComposer" -> OfficialReportBridge.PageIds.DYNAMIC_PUBLISH
-    "qzoneImagePicker" -> OfficialReportBridge.PageIds.ALBUM_SELECTION
+    "qzoneImagePicker", "avatarPicker" -> OfficialReportBridge.PageIds.ALBUM_SELECTION
     "settingsClearChatCache" -> OfficialReportBridge.PageIds.CLEARS_MESSAGES
     "settings", "appearanceSettings", "interactionSettings", "notificationSettings",
-    "backgroundSettings", "dataSettings", "syncDataSettings", "storageSettings", "about" ->
+    "backgroundSettings", "dataSettings", "syncDataSettings", "storageSettings", "about",
+    "profileEdit", "accountManagement" ->
         OfficialReportBridge.PageIds.SETTINGS
+    "accountAddLogin" -> OfficialReportBridge.PageIds.LOGIN
     "chatSettings" -> OfficialReportBridge.PageIds.SETTINGS
     else -> null
 }

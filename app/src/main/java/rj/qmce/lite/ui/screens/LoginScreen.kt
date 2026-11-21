@@ -92,6 +92,7 @@ fun LoginScreen(
     onLoginSuccess: (String, SimpleAccount) -> Unit,
     onPageIdChanged: (String?) -> Unit = {},
     startAtQr: Boolean = false,
+    onDismiss: (() -> Unit)? = null,
     vm: AuthViewModel = viewModel(),
 ) {
     val qrBitmap by vm.qrBitmap.collectAsState()
@@ -169,7 +170,11 @@ fun LoginScreen(
                     onRetry = { vm.fetchQrCode() },
                     onBack = {
                         vm.reset()
-                        step = LoginGuideStep.Welcome
+                        if (onDismiss != null) {
+                            onDismiss()
+                        } else {
+                            step = LoginGuideStep.Welcome
+                        }
                     },
                 )
             }

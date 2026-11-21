@@ -1,8 +1,12 @@
 package rj.qmce.lite.viewmodel
 
+import android.content.Context
 import android.util.Log
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.tencent.qphone.base.util.BaseApplication
+import com.tencent.qqnt.kernel.api.IProfileService
+import com.tencent.qqnt.kernel.nativeinterface.IKernelProfileService
 import com.tencent.qqnt.kernel.nativeinterface.IOperateCallback
 import com.tencent.qqnt.kernel.nativeinterface.UserSimpleInfo
 import kotlinx.coroutines.Dispatchers
@@ -11,7 +15,9 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
 import rj.qmce.lite.QmceApplication
+import rj.qmce.lite.data.LoginPrefs
 import rj.qmce.lite.kernel.KernelBridge
+import rj.qmce.lite.ui.MyUiCopy
 import java.io.File
 
 class MyViewModel : ViewModel() {
@@ -35,6 +41,9 @@ class MyViewModel : ViewModel() {
     private val _operationStatus = MutableStateFlow("")
     val operationStatus: StateFlow<String> = _operationStatus.asStateFlow()
 
+    private val _savedAccounts = MutableStateFlow<List<LoginPrefs.SavedAccount>>(emptyList())
+    val savedAccounts: StateFlow<List<LoginPrefs.SavedAccount>> = _savedAccounts.asStateFlow()
+
     fun load(uin: String, forceRefresh: Boolean = false) {
         if (uin.isBlank()) return
         if (!forceRefresh && _profile.value.uin == uin && _profile.value.avatarUrls.isNotEmpty()) return
@@ -45,6 +54,7 @@ class MyViewModel : ViewModel() {
             isLoggedIn = QmceApplication.ensureRuntime()?.isLogin() == true,
             refreshing = true,
         )
+        refreshSavedAccounts(BaseApplication.getContext())
         viewModelScope.launch(Dispatchers.IO) {
             val selfProfileService = KernelBridge.getSelfProfileService()
             val localNickname = selfProfileService?.getCurrentAccountNickName(uin).orEmpty()
@@ -84,6 +94,148 @@ class MyViewModel : ViewModel() {
         }
     }
 
+    fun refreshSavedAccounts(context: Context) {
+        viewModelScope.launch(Dispatchers.IO) {
+            val list = LoginPrefs.getSavedAccounts(context)
+            _savedAccounts.value = list
+        }
+    }
+
+    fun updateNickname(
+        uin: String,
+        newNick: String,
+        onComplete: (Boolean, String?) -> Unit = { _, _ -> },
+    ) {
+        val trimmed = newNick.trim()
+        if (trimmed.isBlank()) {
+            _operationStatus.value = MyUiCopy.statusNickBlank()
+            onComplete(false, "Blank")
+            return
+        }
+        _operationStatus.value = MyUiCopy.statusUpdating()
+        viewModelScope.launch(Dispatchers.IO) {
+            val profileService = KernelBridge.getKernelService()?.getProfileService()
+            val nativeProfile = getNativeProfileService(profileService)
+            if (nativeProfile == null) {
+                _operationStatus.value = MyUiCopy.statusServiceUnavailable()
+                onComplete(false, "Service unavailable")
+                return@launch
+            }
+            nativeProfile.setNickName(trimmed, object : IOperateCallback {
+                override fun onResult(code: Int, errMsg: String?) {
+                    Log.d(TAG, "setNickName result: code=$code errMsg=$errMsg")
+                    if (code == 0) {
+                        val uid = profileService?.getUidByUin("QMCE-My", arrayListOf(uin.toLongOrNull() ?: 0L))
+                            ?.values?.firstOrNull().orEmpty()
+                        KernelBridge.getSelfProfileService()?.saveSelfNameAndAvatarPath(
+                            uid.ifBlank { uin },
+                            trimmed,
+                            _profile.value.avatarPath,
+                        )
+                        LoginPrefs.updateAccountProfile(BaseApplication.getContext(), uin, nickname = trimmed)
+                        _profile.value = _profile.value.copy(nickname = trimmed)
+                        _operationStatus.value = MyUiCopy.statusUpdateSuccess()
+                        refreshSavedAccounts(BaseApplication.getContext())
+                        onComplete(true, null)
+                    } else {
+                        _operationStatus.value = "${MyUiCopy.statusUpdateFailed()} ($code)"
+                        onComplete(false, errMsg ?: "code=$code")
+                    }
+                }
+            })
+        }
+    }
+
+    fun updateSignature(
+        uin: String,
+        newSig: String,
+        onComplete: (Boolean, String?) -> Unit = { _, _ -> },
+    ) {
+        val trimmed = newSig.trim()
+        _operationStatus.value = MyUiCopy.statusUpdating()
+        viewModelScope.launch(Dispatchers.IO) {
+            val profileService = KernelBridge.getKernelService()?.getProfileService()
+            val nativeProfile = getNativeProfileService(profileService)
+            if (nativeProfile == null) {
+                _operationStatus.value = MyUiCopy.statusServiceUnavailable()
+                onComplete(false, "Service unavailable")
+                return@launch
+            }
+            nativeProfile.setLongNick(trimmed, object : IOperateCallback {
+                override fun onResult(code: Int, errMsg: String?) {
+                    Log.d(TAG, "setLongNick result: code=$code errMsg=$errMsg")
+                    if (code == 0) {
+                        _profile.value = _profile.value.copy(signature = trimmed)
+                        _operationStatus.value = MyUiCopy.statusUpdateSuccess()
+                        onComplete(true, null)
+                    } else {
+                        _operationStatus.value = "${MyUiCopy.statusUpdateFailed()} ($code)"
+                        onComplete(false, errMsg ?: "code=$code")
+                    }
+                }
+            })
+        }
+    }
+
+    fun updateAvatar(
+        uin: String,
+        localPath: String,
+        onComplete: (Boolean, String?) -> Unit = { _, _ -> },
+    ) {
+        val file = File(localPath)
+        if (!file.exists() || file.length() <= 0L) {
+            _operationStatus.value = MyUiCopy.statusInvalidAvatarFile()
+            onComplete(false, "Invalid file")
+            return
+        }
+        _operationStatus.value = MyUiCopy.statusUpdating()
+        viewModelScope.launch(Dispatchers.IO) {
+            val profileService = KernelBridge.getKernelService()?.getProfileService()
+            val nativeProfile = getNativeProfileService(profileService)
+            if (nativeProfile == null) {
+                _operationStatus.value = MyUiCopy.statusServiceUnavailable()
+                onComplete(false, "Service unavailable")
+                return@launch
+            }
+            nativeProfile.setHeader(localPath, object : IOperateCallback {
+                override fun onResult(code: Int, errMsg: String?) {
+                    Log.d(TAG, "setHeader result: code=$code errMsg=$errMsg")
+                    if (code == 0) {
+                        val uid = profileService?.getUidByUin("QMCE-My", arrayListOf(uin.toLongOrNull() ?: 0L))
+                            ?.values?.firstOrNull().orEmpty()
+                        KernelBridge.getSelfProfileService()?.saveSelfNameAndAvatarPath(
+                            uid.ifBlank { uin },
+                            _profile.value.nickname,
+                            localPath,
+                        )
+                        LoginPrefs.updateAccountProfile(BaseApplication.getContext(), uin, avatarPath = localPath)
+                        _profile.value = _profile.value.copy(avatarPath = localPath)
+                        _operationStatus.value = MyUiCopy.statusUpdateSuccess()
+                        refreshSavedAccounts(BaseApplication.getContext())
+                        onComplete(true, null)
+                    } else {
+                        _operationStatus.value = "${MyUiCopy.statusUpdateFailed()} ($code)"
+                        onComplete(false, errMsg ?: "code=$code")
+                    }
+                }
+            })
+        }
+    }
+
+    private fun getNativeProfileService(profileService: IProfileService?): IKernelProfileService? {
+        if (profileService == null) return null
+        return runCatching {
+            (profileService.javaClass.getMethod("getService").invoke(profileService) as? IKernelProfileService)
+        }.getOrNull() ?: (profileService as? com.tencent.qqnt.kernel.api.impl.ProfileService)?.service
+    }
+
+    fun removeSavedAccount(context: Context, targetUin: String) {
+        viewModelScope.launch(Dispatchers.IO) {
+            LoginPrefs.removeAccount(context, targetUin)
+            refreshSavedAccounts(context)
+        }
+    }
+
     fun syncMessages(chatListVm: ChatListViewModel) {
         _operationStatus.value = "正在同步消息…"
         chatListVm.refreshContacts()
@@ -102,16 +254,24 @@ class MyViewModel : ViewModel() {
     ) {
         val profileNickname = info?.coreInfo?.nick.orEmpty()
         val signature = info?.baseInfo?.longNick.orEmpty()
+        val effectiveNick = localNickname.ifBlank { profileNickname }.ifBlank { uin }
+        val effectiveAvatar = localAvatarPath.removePrefix("file://").takeIf { File(it).isFile }.orEmpty()
         _profile.value = Profile(
             uin = uin,
-            nickname = localNickname.ifBlank { profileNickname }.ifBlank { uin },
+            nickname = effectiveNick,
             signature = signature,
-            avatarPath = localAvatarPath.removePrefix("file://").takeIf { File(it).isFile }
-                .orEmpty(),
+            avatarPath = effectiveAvatar,
             avatarUrls = avatarUrls(uin),
             isLoggedIn = QmceApplication.ensureRuntime()?.isLogin() == true,
             refreshing = false,
         )
+        LoginPrefs.updateAccountProfile(
+            BaseApplication.getContext(),
+            uin,
+            nickname = effectiveNick,
+            avatarPath = effectiveAvatar,
+        )
+        refreshSavedAccounts(BaseApplication.getContext())
     }
 
     private fun avatarUrls(uin: String): List<String> = listOf(

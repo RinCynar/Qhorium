@@ -53,6 +53,8 @@ fun MainScreen(
     onOpenContactsSearch: () -> Unit = {},
     onOpenContactsJump: () -> Unit = {},
     onOpenContactsSort: () -> Unit = {},
+    onOpenProfileEdit: () -> Unit = {},
+    onOpenAccountManagement: () -> Unit = {},
 ) {
     val pagerState = rememberPagerState(initialPage = initialPage, pageCount = { 4 })
     val context = androidx.compose.ui.platform.LocalContext.current
@@ -178,6 +180,8 @@ fun MainScreen(
 
                 3 -> MyScreen(
                     uin = uin,
+                    onOpenProfileEdit = onOpenProfileEdit,
+                    onOpenAccountManagement = onOpenAccountManagement,
                     onOpenSettings = onOpenSettings,
                     onOpenLogoutConfirmation = onOpenLogoutConfirmation,
                     onForceExit = onForceExit,
