@@ -50,6 +50,7 @@ import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.ContentCopy
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.Description
+import androidx.compose.material.icons.filled.ErrorOutline
 import androidx.compose.material.icons.filled.Keyboard
 import androidx.compose.material.icons.filled.LocationOn
 import androidx.compose.material.icons.filled.Pause
@@ -1088,6 +1089,22 @@ fun ChatDetailScreen(
                             }
                         } ?: Toast.makeText(context, "媒体尚未缓存", Toast.LENGTH_SHORT).show()
 
+                        "save_sticker" -> message.firstLocalMediaFile()?.let { file ->
+                            mediaSaveScope.launch {
+                                val result = withContext(Dispatchers.IO) {
+                                    mediaStoreSaver.saveImage(context, file.absolutePath)
+                                }
+                                Toast.makeText(
+                                    context,
+                                    result.fold(
+                                        onSuccess = { "已存入表情相册" },
+                                        onFailure = { "保存失败" },
+                                    ),
+                                    Toast.LENGTH_SHORT,
+                                ).show()
+                            }
+                        } ?: Toast.makeText(context, "表情尚未缓存", Toast.LENGTH_SHORT).show()
+
                         "forward_detail" -> message.contents
                             .filterIsInstance<ChatDetailViewModel.MessageContent.Forward>()
                             .firstOrNull()
@@ -1408,8 +1425,26 @@ internal fun MessageBubble(
         modifier = Modifier
             .fillMaxWidth()
             .padding(top = if (isContinuation) 3.dp else 8.dp, bottom = 4.dp),
-        horizontalArrangement = alignment
+        horizontalArrangement = alignment,
+        verticalAlignment = Alignment.Bottom,
     ) {
+        if (message.isSelf && message.status == 1) {
+            CircularProgressIndicator(
+                modifier = Modifier
+                    .padding(end = 4.dp, bottom = 4.dp)
+                    .size(12.dp),
+                strokeWidth = 2.dp,
+            )
+        } else if (message.isSelf && message.status >= 3) {
+            Icon(
+                imageVector = Icons.Default.ErrorOutline,
+                contentDescription = "发送失败",
+                tint = MaterialTheme.colorScheme.error,
+                modifier = Modifier
+                    .padding(end = 4.dp, bottom = 4.dp)
+                    .size(14.dp),
+            )
+        }
         Column(
             modifier = Modifier.widthIn(max = MessageBubbleMaxWidth),
             horizontalAlignment = if (message.isSelf) Alignment.End else Alignment.Start,

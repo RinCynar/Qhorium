@@ -20,8 +20,10 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -138,6 +140,15 @@ fun ChatItem(
                         .background(scheme.surfaceContainer, CircleShape),
                     contentScale = ContentScale.Crop,
                 )
+                if (!isGroup && contact.isOnlineMsg) {
+                    Box(
+                        modifier = Modifier
+                            .align(Alignment.BottomEnd)
+                            .size(10.dp)
+                            .clip(CircleShape)
+                            .background(Color(0xFF4CAF50)),
+                    )
+                }
                 if (unreadCount > 0L) {
                     val badgeText = if (unreadCount > 99L) "99+" else unreadCount.toString()
                     val badgeBg = if (muted) scheme.outline else scheme.primary
@@ -163,12 +174,34 @@ fun ChatItem(
             }
         },
         secondaryLabel = {
-            if (preview.isNotBlank()) {
-                Text(
-                    text = preview,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                )
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                modifier = Modifier.fillMaxWidth(),
+            ) {
+                if (contact.atType > 0) {
+                    Text(
+                        text = "[有人@我] ",
+                        color = scheme.error,
+                        style = MaterialTheme.typography.bodySmall,
+                        fontWeight = FontWeight.Bold,
+                        maxLines = 1,
+                    )
+                } else if (contact.specialCareFlag.toInt() == 1) {
+                    Text(
+                        text = "[特别关心] ",
+                        color = scheme.tertiary,
+                        style = MaterialTheme.typography.bodySmall,
+                        fontWeight = FontWeight.Bold,
+                        maxLines = 1,
+                    )
+                }
+                if (preview.isNotBlank()) {
+                    Text(
+                        text = preview,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                }
             }
         },
     ) {

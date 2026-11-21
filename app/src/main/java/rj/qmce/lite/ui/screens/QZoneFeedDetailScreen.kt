@@ -2,6 +2,7 @@ package rj.qmce.lite.ui.screens
 
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -82,6 +83,7 @@ fun QZoneFeedDetailScreen(
         }
     }
     var gallery by remember(feed.feedId) { mutableStateOf<List<ViewerMedia>>(emptyList()) }
+    var galleryInitialIndex by remember(feed.feedId) { androidx.compose.runtime.mutableIntStateOf(0) }
     var videoUrl by remember(feed.feedId) { mutableStateOf<String?>(null) }
     var showDeleteConfirmation by remember(feed.feedId) { mutableStateOf(false) }
     val listState = rememberTransformingLazyColumnState()
@@ -300,6 +302,7 @@ fun QZoneFeedDetailScreen(
                                                     "动态图片"
                                                 )
                                             }
+                                            galleryInitialIndex = rowIndex * 2 + columnIndex
                                         },
                                         modifier = Modifier
                                             .weight(1f)
@@ -405,6 +408,10 @@ fun QZoneFeedDetailScreen(
                                 .padding(horizontal = 12.dp, vertical = 3.dp)
                                 .clip(RoundedCornerShape(8.dp))
                                 .background(scheme.surfaceContainerHigh)
+                                .clickable {
+                                    vm.prepareCommentReply(feed.feedId, comment)
+                                    onOpenComment(feed)
+                                }
                                 .padding(horizontal = 9.dp, vertical = 7.dp),
                         ) {
                             Text(
@@ -442,7 +449,11 @@ fun QZoneFeedDetailScreen(
     }
 
     if (gallery.isNotEmpty()) {
-        FullscreenMediaGallery(media = gallery, onDismiss = { gallery = emptyList() })
+        FullscreenMediaGallery(
+            media = gallery,
+            initialPage = galleryInitialIndex,
+            onDismiss = { gallery = emptyList() },
+        )
     }
     videoUrl?.let { url ->
         RemoteVideoPlayerScreen(url = url, title = "动态视频", onDismiss = { videoUrl = null })

@@ -106,6 +106,8 @@ class QZoneViewModel : ViewModel() {
 
     private val _operationStatus = MutableStateFlow("")
     val operationStatus: StateFlow<String> = _operationStatus
+    private val _userFilter = MutableStateFlow<Pair<String, String>?>(null) // uin to nick
+    val userFilter: StateFlow<Pair<String, String>?> = _userFilter
     private val _commentReplyTarget = MutableStateFlow<CommentReplyTarget?>(null)
     val commentReplyTarget: StateFlow<CommentReplyTarget?> = _commentReplyTarget
     private val _commentSendState = MutableStateFlow<CommentSendState>(CommentSendState.Idle)
@@ -299,6 +301,14 @@ class QZoneViewModel : ViewModel() {
 
     fun clearPublishState() {
         _publishState.value = PublishState.Idle
+    }
+
+    fun filterByUser(uin: String, nick: String) {
+        _userFilter.value = Pair(uin, nick)
+    }
+
+    fun clearUserFilter() {
+        _userFilter.value = null
     }
 
     fun canDeleteFeed(feed: FeedItem): Boolean =

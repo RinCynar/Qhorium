@@ -35,7 +35,7 @@ val LocalQmceAdaptive = staticCompositionLocalOf { QmceAdaptiveDefaults }
 /** Design width the UI is authored at (dp); auto scale fills this fraction of the screen. */
 private const val DESIGN_WIDTH_DP = 240f
 private const val AUTO_SCALE_TARGET_FRACTION = 1.0f
-private const val AUTO_SCALE_MIN = 1.30f
+private const val AUTO_SCALE_MIN = 1.33f
 private const val AUTO_SCALE_MAX = 2.00f
 const val MANUAL_SCALE_MIN = 0.75f
 const val MANUAL_SCALE_MAX = 2.20f
@@ -74,12 +74,12 @@ fun officialScreenContentPadding(
     )
 
 val QmceAdaptiveDefaults = QmceAdaptive(
-    densityScale = 1.5f,
-    fontScale = 1.0f,
+    densityScale = 1.33f,
+    fontScale = 1.05f,
     listHorizontalPadding = officialHorizontalInset(192),
     screenContentPadding = officialScreenContentPadding(192, 192),
     edgeButtonSpacing = ScreenScaffoldDefaults.EdgeButtonSpacing,
-    composerClearance = 72.dp,
+    composerClearance = 78.dp,
     isRound = true,
 )
 
@@ -87,7 +87,7 @@ fun buildQmceAdaptive(
     configuration: Configuration,
     autoScale: Boolean,
     manualScale: Float,
-    fontScale: Float = 1.0f,
+    fontScale: Float = 1.05f,
     edgeSafeEnabled: Boolean = true,
     edgeSafeScale: Float = 1.0f,
 ): QmceAdaptive {
@@ -132,7 +132,7 @@ fun buildQmceAdaptive(
 fun rememberQmceAdaptive(
     autoScale: Boolean,
     manualScale: Float,
-    fontScale: Float = 1.0f,
+    fontScale: Float = 1.05f,
     edgeSafeEnabled: Boolean = true,
     edgeSafeScale: Float = 1.0f,
 ): QmceAdaptive {

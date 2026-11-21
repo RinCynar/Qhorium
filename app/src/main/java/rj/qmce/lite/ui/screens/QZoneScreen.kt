@@ -1,6 +1,7 @@
 package rj.qmce.lite.ui.screens
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -20,7 +21,10 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -39,6 +43,7 @@ import androidx.wear.compose.material3.AppCard
 import androidx.wear.compose.material3.CardDefaults
 import androidx.wear.compose.material3.CircularProgressIndicator
 import androidx.wear.compose.material3.Button
+import androidx.wear.compose.material3.ButtonDefaults
 import androidx.wear.compose.material3.CompactButton
 import androidx.wear.compose.material3.Icon
 import androidx.wear.compose.material3.MaterialTheme
@@ -76,6 +81,13 @@ fun QZoneScreen(
     val listState = rememberTransformingLazyColumnState()
     val transformationSpec = rememberTransformationSpec()
     val isFeedError = feedError != null
+    val userFilter by vm.userFilter.collectAsState()
+    val displayedFeeds = remember(feeds, userFilter) {
+        val filter = userFilter
+        if (filter == null) feeds else feeds.filter { it.uin == filter.first }
+    }
+    var activeGallery by remember { mutableStateOf<List<ViewerMedia>>(emptyList()) }
+    var activeGalleryIndex by remember { androidx.compose.runtime.mutableIntStateOf(0) }
 
     LaunchedEffect(uin) {
         if (uin.isNotBlank()) {
@@ -208,8 +220,31 @@ fun QZoneScreen(
                     }
                 }
 
-                feeds.isNotEmpty() -> {
-                    feeds.forEach { feed ->
+                displayedFeeds.isNotEmpty() -> {
+                    if (userFilter != null) {
+                        item(key = "qzone-user-filter") {
+                            Row(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .transformedHeight(this, transformationSpec)
+                                    .padding(horizontal = 12.dp, vertical = 2.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.SpaceBetween,
+                            ) {
+                                Text(
+                                    text = "${userFilter?.second ?: "好友"} 的动态",
+                                    style = MaterialTheme.typography.titleSmall,
+                                    color = scheme.primary,
+                                )
+                                CompactButton(
+                                    onClick = { vm.clearUserFilter() },
+                                    colors = ButtonDefaults.filledTonalButtonColors(),
+                                    label = { Text("全部") },
+                                )
+                            }
+                        }
+                    }
+                    displayedFeeds.forEach { feed ->
                         item(key = "feed:${feed.feedId}") {
                             OfficialReportTargetBox(
                                 key = "qzone-feed:${feed.feedId}",
@@ -242,6 +277,15 @@ fun QZoneScreen(
                                             ),
                                         )
                                         onOpenDetail(feed)
+                                    },
+                                    onOpenMedia = { imageIndex ->
+                                        activeGallery = feed.picUrls.mapIndexed { i, picUrl ->
+                                            ViewerMedia("qzone:${feed.feedId}:$i", picUrl, "动态图片")
+                                        }
+                                        activeGalleryIndex = imageIndex
+                                    },
+                                    onOpenAuthorSpace = {
+                                        vm.filterByUser(feed.uin, feed.nick)
                                     },
                                     modifier = Modifier.fillMaxWidth(),
                                     transformation = SurfaceTransformation(transformationSpec),
@@ -304,6 +348,14 @@ fun QZoneScreen(
             }
         }
     }
+
+    if (activeGallery.isNotEmpty()) {
+        FullscreenMediaGallery(
+            media = activeGallery,
+            initialPage = activeGalleryIndex,
+            onDismiss = { activeGallery = emptyList<ViewerMedia>() },
+        )
+    }
 }
 
 @Composable
@@ -330,6 +382,8 @@ private fun FeedPreviewCard(
     feed: QZoneViewModel.FeedItem,
     avatarUrl: String,
     onOpenDetail: () -> Unit,
+    onOpenMedia: (Int) -> Unit = {},
+    onOpenAuthorSpace: () -> Unit = {},
     modifier: Modifier,
     transformation: SurfaceTransformation,
 ) {
@@ -350,7 +404,8 @@ private fun FeedPreviewCard(
                 modifier = Modifier
                     .size(CardDefaults.AppImageSize)
                     .clip(CircleShape)
-                    .background(scheme.surfaceContainerHigh),
+                    .background(scheme.surfaceContainerHigh)
+                    .clickable { onOpenAuthorSpace() },
                 contentAlignment = Alignment.Center,
             ) {
                 val avatarRequest = remember(avatarUrl) {
@@ -382,12 +437,13 @@ private fun FeedPreviewCard(
             if (feed.picUrls.isNotEmpty()) {
                 Spacer(Modifier.height(6.dp))
                 Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                    feed.picUrls.take(3).forEach { url ->
+                    feed.picUrls.take(3).forEachIndexed { index, url ->
                         Box(
                             modifier = Modifier
                                 .size(48.dp)
                                 .clip(RoundedCornerShape(6.dp))
                                 .background(scheme.surfaceContainerHigh)
+                                .clickable { onOpenMedia(index) }
                         ) {
                             val feedImageRequest = remember(url) {
                                 AvatarUtils.buildFeedImageRequest(context, url)
@@ -405,7 +461,8 @@ private fun FeedPreviewCard(
                             modifier = Modifier
                                 .size(48.dp)
                                 .clip(RoundedCornerShape(6.dp))
-                                .background(scheme.surfaceContainerHigh),
+                                .background(scheme.surfaceContainerHigh)
+                                .clickable { onOpenMedia(3) },
                             contentAlignment = Alignment.Center,
                         ) {
                             Text(

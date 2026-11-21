@@ -1,29 +1,35 @@
 package rj.qmce.lite.ui.screens
 
 import androidx.activity.compose.BackHandler
+import androidx.compose.foundation.Image
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
-import androidx.compose.material.icons.Icons
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.runtime.Composable
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.wear.compose.foundation.lazy.TransformingLazyColumn
 import androidx.wear.compose.foundation.lazy.rememberTransformingLazyColumnState
-import androidx.wear.compose.material3.Button
-import androidx.wear.compose.material3.ButtonDefaults
-import androidx.wear.compose.material3.Icon
+import androidx.wear.compose.material3.Card
 import androidx.wear.compose.material3.MaterialTheme
-import androidx.wear.compose.material3.ListHeaderDefaults
-import rj.qmce.lite.ui.wear.QmceScreenScaffold
 import androidx.wear.compose.material3.SurfaceTransformation
 import androidx.wear.compose.material3.Text
 import androidx.wear.compose.material3.lazy.rememberTransformationSpec
 import androidx.wear.compose.material3.lazy.transformedHeight
 import rj.qmce.lite.BuildConfig
+import rj.qmce.lite.R
 import rj.qmce.lite.ui.wear.QmceListHeader
+import rj.qmce.lite.ui.wear.QmceScreenScaffold
 
 @Composable
 fun AboutScreen(
@@ -40,108 +46,99 @@ fun AboutScreen(
             contentPadding = contentPadding,
             modifier = Modifier.fillMaxSize(),
         ) {
-            item(key = "about-app-header") {
-                QmceListHeader(
-                    text = "应用",
-                    modifier = Modifier
-                        .transformedHeight(this, transformationSpec)
-                        .minimumVerticalContentPadding(ListHeaderDefaults.minimumTopListContentPadding),
-                    transformation = SurfaceTransformation(transformationSpec),
-                )
-            }
-            item(key = "about-app-name") {
-                AboutInfoBlock(
-                    title = "Qhorium",
-                    modifier = Modifier.transformedHeight(this, transformationSpec),
-                    transformation = SurfaceTransformation(transformationSpec),
-                )
-            }
-            item(key = "about-version-header") {
-                QmceListHeader(
-                    text = "版本",
-                    modifier = Modifier.transformedHeight(this, transformationSpec),
-                    transformation = SurfaceTransformation(transformationSpec),
-                )
-            }
-            item(key = "about-version") {
-                AboutInfoBlock(
-                    title = BuildConfig.VERSION_NAME,
-                    detail = "构建号 ${BuildConfig.VERSION_CODE}",
-                    modifier = Modifier.transformedHeight(this, transformationSpec),
-                    transformation = SurfaceTransformation(transformationSpec),
-                )
-            }
-            item(key = "about-package-header") {
-                QmceListHeader(
-                    text = "包名",
-                    modifier = Modifier.transformedHeight(this, transformationSpec),
-                    transformation = SurfaceTransformation(transformationSpec),
-                )
-            }
-            item(key = "about-package") {
-                Text(
-                    BuildConfig.APPLICATION_ID,
-                    style = MaterialTheme.typography.bodySmall,
-                    color = scheme.onSurfaceVariant,
-                    textAlign = TextAlign.Center,
+            item(key = "about-brand-card") {
+                Card(
                     modifier = Modifier
                         .fillMaxWidth()
                         .transformedHeight(this, transformationSpec)
                         .padding(horizontal = 8.dp, vertical = 4.dp),
-                )
+                    transformation = SurfaceTransformation(transformationSpec),
+                ) {
+                    Column(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = 12.dp, vertical = 14.dp),
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                    ) {
+                        Image(
+                            painter = painterResource(R.drawable.ic_launcher_qhr_splash),
+                            contentDescription = "Qhorium",
+                            modifier = Modifier
+                                .size(56.dp)
+                                .clip(CircleShape),
+                        )
+                        Spacer(Modifier.height(8.dp))
+                        Text(
+                            text = "Qhorium",
+                            style = MaterialTheme.typography.titleMedium,
+                            fontWeight = FontWeight.Bold,
+                            color = scheme.onSurface,
+                            textAlign = TextAlign.Center,
+                        )
+                        Spacer(Modifier.height(2.dp))
+                        Text(
+                            text = "v${BuildConfig.VERSION_NAME}",
+                            style = MaterialTheme.typography.titleSmall,
+                            fontWeight = FontWeight.Medium,
+                            color = scheme.primary,
+                            textAlign = TextAlign.Center,
+                        )
+                        Spacer(Modifier.height(2.dp))
+                        Text(
+                            text = "构建号 ${BuildConfig.VERSION_CODE}",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = scheme.onSurfaceVariant,
+                            textAlign = TextAlign.Center,
+                        )
+                    }
+                }
             }
-            item(key = "about-notice-header") {
+
+            item(key = "about-info-header") {
                 QmceListHeader(
-                    text = "声明",
+                    text = "应用信息",
                     modifier = Modifier.transformedHeight(this, transformationSpec),
                     transformation = SurfaceTransformation(transformationSpec),
                 )
             }
-            item(key = "about-notice") {
-                Text(
-                    "本应用仅供学习与研究，请在本地设备自行测试，并请于 24 小时内卸载。" +
-                        "请勿用于生产、商业用途或绕过官方服务。使用风险自负。" +
-                        "本应用为独立客户端，与腾讯官方产品无关联。",
-                    style = MaterialTheme.typography.bodySmall,
-                    color = scheme.onSurfaceVariant,
-                    textAlign = TextAlign.Center,
+
+            item(key = "about-details-card") {
+                Card(
                     modifier = Modifier
                         .fillMaxWidth()
                         .transformedHeight(this, transformationSpec)
-                        .padding(horizontal = 8.dp, vertical = 6.dp),
-                )
+                        .padding(horizontal = 8.dp, vertical = 2.dp),
+                    transformation = SurfaceTransformation(transformationSpec),
+                ) {
+                    Column(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = 12.dp, vertical = 10.dp),
+                    ) {
+                        Text(
+                            text = "应用包名",
+                            style = MaterialTheme.typography.labelMedium,
+                            color = scheme.onSurfaceVariant,
+                        )
+                        Text(
+                            text = BuildConfig.APPLICATION_ID,
+                            style = MaterialTheme.typography.bodySmall,
+                            color = scheme.onSurface,
+                            modifier = Modifier.padding(bottom = 6.dp),
+                        )
+                        Text(
+                            text = "开源仓库",
+                            style = MaterialTheme.typography.labelMedium,
+                            color = scheme.onSurfaceVariant,
+                        )
+                        Text(
+                            text = "github.com/RinCynar/Qhorium",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = scheme.onSurface,
+                        )
+                    }
+                }
             }
-        }
-    }
-}
-
-@Composable
-private fun AboutInfoBlock(
-    title: String,
-    detail: String? = null,
-    modifier: Modifier,
-    transformation: SurfaceTransformation,
-) {
-    val scheme = MaterialTheme.colorScheme
-    androidx.compose.foundation.layout.Column(
-        modifier = modifier
-            .fillMaxWidth()
-            .padding(horizontal = 8.dp, vertical = 4.dp),
-        horizontalAlignment = androidx.compose.ui.Alignment.CenterHorizontally,
-    ) {
-        Text(
-            title,
-            style = MaterialTheme.typography.titleSmall,
-            textAlign = TextAlign.Center,
-            color = scheme.onSurface,
-        )
-        if (!detail.isNullOrBlank()) {
-            Text(
-                detail,
-                style = MaterialTheme.typography.bodySmall,
-                textAlign = TextAlign.Center,
-                color = scheme.onSurfaceVariant,
-            )
         }
     }
 }

@@ -20,7 +20,9 @@ import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.Reply
 import androidx.compose.material.icons.filled.ContentCopy
+import androidx.compose.material.icons.automirrored.filled.FormatListBulleted
 import androidx.compose.material.icons.filled.Delete
+import androidx.compose.material.icons.filled.Favorite
 import androidx.compose.material.icons.filled.FormatQuote
 import androidx.compose.material.icons.filled.Repeat
 import androidx.compose.material.icons.filled.Save
@@ -78,14 +80,16 @@ object MessageActionResolver {
         val mediaFile = message.firstLocalMediaFile()
         if (mediaFile != null) {
             add(MessageAction("save_media", "保存", icon = Icons.Default.Save))
+            add(MessageAction("save_sticker", "存为表情", icon = Icons.Default.Favorite))
             add(MessageAction("share_media", "分享", icon = Icons.Default.Share))
         }
 
         val copyable = contents.copyableText()
         if (copyable.isNotBlank()) {
-            add(MessageAction("copy", "复制", icon = Icons.Default.ContentCopy))
-            if (copyable.length > 80) {
-                add(MessageAction("read_text", "查看全文", icon = Icons.Default.TextFields))
+            add(MessageAction("repeat", "复读 +1", icon = Icons.Default.Repeat))
+            add(MessageAction("copy", "复制全文", icon = Icons.Default.ContentCopy))
+            if (copyable.length > 8) {
+                add(MessageAction("read_text", "分段选择", icon = Icons.Default.TextFields))
             }
             add(MessageAction("share_text", "系统分享", icon = Icons.Default.Share))
         }
@@ -94,21 +98,15 @@ object MessageActionResolver {
             add(MessageAction("edit", "编辑"))
         }
 
-        if (context.isLastMessage && copyable.isNotBlank()) {
-            val prevText = context.previousMessage?.contents?.copyableText()
-            if (prevText == copyable) {
-                add(MessageAction("repeat", "重复", icon = Icons.Default.Repeat))
-            }
-        }
-
         val hasForwardableContent = copyable.isNotBlank() ||
                 contents.any {
                     it is ChatDetailViewModel.MessageContent.Image ||
                             it is ChatDetailViewModel.MessageContent.Video
                 }
         if (hasForwardableContent) {
-            add(MessageAction("forward", "转发"))
+            add(MessageAction("forward", "单条转发"))
         }
+        add(MessageAction("multi_select", "多选", icon = Icons.AutoMirrored.Filled.FormatListBulleted))
 
         val hasMedia = contents.any {
             it is ChatDetailViewModel.MessageContent.Image ||

@@ -17,7 +17,7 @@ class SettingsViewModel(application: Application) : AndroidViewModel(application
         val showPageIndicator: Boolean = true,
         val showOnlineStatus: Boolean = true,
         val fullscreenDialogs: Boolean = true,
-        val autoScale: Boolean = true,
+        val autoScale: Boolean = false,
         val manualScale: Float = DEFAULT_MANUAL_SCALE,
         val fontScale: Float = DEFAULT_FONT_SCALE,
         val edgeSafeAreaEnabled: Boolean = true,
@@ -42,37 +42,57 @@ class SettingsViewModel(application: Application) : AndroidViewModel(application
     private val _settings = MutableStateFlow(loadSettings())
     val settings: StateFlow<UiSettings> = _settings.asStateFlow()
 
-    private fun loadSettings(): UiSettings = UiSettings(
-        showTimeText = preferences.getBoolean(KEY_SHOW_TIME_TEXT, true),
-        showPageIndicator = preferences.getBoolean(KEY_SHOW_PAGE_INDICATOR, true),
-        showOnlineStatus = preferences.getBoolean(KEY_SHOW_ONLINE_STATUS, true),
-        fullscreenDialogs = preferences.getBoolean(KEY_FULLSCREEN_DIALOGS, true),
-        autoScale = preferences.getBoolean(KEY_AUTO_SCALE, true),
-        manualScale = preferences.getFloat(KEY_MANUAL_SCALE, DEFAULT_MANUAL_SCALE)
-            .coerceIn(MIN_MANUAL_SCALE, MAX_MANUAL_SCALE),
-        fontScale = preferences.getFloat(KEY_FONT_SCALE, DEFAULT_FONT_SCALE)
-            .coerceIn(MIN_FONT_SCALE, MAX_FONT_SCALE),
-        edgeSafeAreaEnabled = preferences.getBoolean(KEY_EDGE_SAFE_AREA_ENABLED, true),
-        edgeSafeAreaScale = preferences.getFloat(KEY_EDGE_SAFE_AREA_SCALE, DEFAULT_EDGE_SAFE_SCALE)
-            .coerceIn(MIN_EDGE_SAFE_SCALE, MAX_EDGE_SAFE_SCALE),
-        contactsSortMode = preferences.getString(KEY_CONTACTS_SORT_MODE, DEFAULT_CONTACTS_SORT_MODE)
-            .orEmpty()
-            .ifBlank { DEFAULT_CONTACTS_SORT_MODE },
-        notifyEnabled = preferences.getBoolean(KEY_NOTIFY_ENABLED, true),
-        notifyC2c = preferences.getBoolean(KEY_NOTIFY_C2C, true),
-        notifyGroup = preferences.getBoolean(KEY_NOTIFY_GROUP, true),
-        notifyContact = preferences.getBoolean(KEY_NOTIFY_CONTACT, true),
-        keepAlive = preferences.getBoolean(KEY_KEEP_ALIVE, false),
-        messageRefreshMode = preferences.getString(KEY_MESSAGE_REFRESH_MODE, REFRESH_PUSH_ONLY)
-            .orEmpty()
-            .ifBlank { REFRESH_PUSH_ONLY },
-        liveUpdates = preferences.getBoolean(KEY_LIVE_UPDATES, false),
-        voiceBackground = preferences.getBoolean(KEY_VOICE_BACKGROUND, true),
-        voiceOngoingSurface = preferences.getBoolean(KEY_VOICE_ONGOING_SURFACE, true),
-        videoStrictForeground = preferences.getBoolean(KEY_VIDEO_STRICT_FOREGROUND, true),
-        qmceVerboseLog = preferences.getBoolean(KEY_QMCE_VERBOSE_LOG, BuildConfig.DEBUG),
-        qlogLocalWriteEnabled = preferences.getBoolean(KEY_QLOG_LOCAL_WRITE, false),
-    )
+    private fun loadSettings(): UiSettings {
+        var autoScale = preferences.getBoolean(KEY_AUTO_SCALE, false)
+        var manualScale = preferences.getFloat(KEY_MANUAL_SCALE, DEFAULT_MANUAL_SCALE)
+        var fontScale = preferences.getFloat(KEY_FONT_SCALE, DEFAULT_FONT_SCALE)
+
+        if (!preferences.getBoolean(KEY_SCALE_MIGRATED_021, false)) {
+            if (autoScale || manualScale == 1.0f) {
+                autoScale = false
+                manualScale = DEFAULT_MANUAL_SCALE
+            }
+            if (fontScale == 1.0f) {
+                fontScale = DEFAULT_FONT_SCALE
+            }
+            preferences.edit {
+                putBoolean(KEY_SCALE_MIGRATED_021, true)
+                putBoolean(KEY_AUTO_SCALE, autoScale)
+                putFloat(KEY_MANUAL_SCALE, manualScale)
+                putFloat(KEY_FONT_SCALE, fontScale)
+            }
+        }
+
+        return UiSettings(
+            showTimeText = preferences.getBoolean(KEY_SHOW_TIME_TEXT, true),
+            showPageIndicator = preferences.getBoolean(KEY_SHOW_PAGE_INDICATOR, true),
+            showOnlineStatus = preferences.getBoolean(KEY_SHOW_ONLINE_STATUS, true),
+            fullscreenDialogs = preferences.getBoolean(KEY_FULLSCREEN_DIALOGS, true),
+            autoScale = autoScale,
+            manualScale = manualScale.coerceIn(MIN_MANUAL_SCALE, MAX_MANUAL_SCALE),
+            fontScale = fontScale.coerceIn(MIN_FONT_SCALE, MAX_FONT_SCALE),
+            edgeSafeAreaEnabled = preferences.getBoolean(KEY_EDGE_SAFE_AREA_ENABLED, true),
+            edgeSafeAreaScale = preferences.getFloat(KEY_EDGE_SAFE_AREA_SCALE, DEFAULT_EDGE_SAFE_SCALE)
+                .coerceIn(MIN_EDGE_SAFE_SCALE, MAX_EDGE_SAFE_SCALE),
+            contactsSortMode = preferences.getString(KEY_CONTACTS_SORT_MODE, DEFAULT_CONTACTS_SORT_MODE)
+                .orEmpty()
+                .ifBlank { DEFAULT_CONTACTS_SORT_MODE },
+            notifyEnabled = preferences.getBoolean(KEY_NOTIFY_ENABLED, true),
+            notifyC2c = preferences.getBoolean(KEY_NOTIFY_C2C, true),
+            notifyGroup = preferences.getBoolean(KEY_NOTIFY_GROUP, true),
+            notifyContact = preferences.getBoolean(KEY_NOTIFY_CONTACT, true),
+            keepAlive = preferences.getBoolean(KEY_KEEP_ALIVE, false),
+            messageRefreshMode = preferences.getString(KEY_MESSAGE_REFRESH_MODE, REFRESH_PUSH_ONLY)
+                .orEmpty()
+                .ifBlank { REFRESH_PUSH_ONLY },
+            liveUpdates = preferences.getBoolean(KEY_LIVE_UPDATES, false),
+            voiceBackground = preferences.getBoolean(KEY_VOICE_BACKGROUND, true),
+            voiceOngoingSurface = preferences.getBoolean(KEY_VOICE_ONGOING_SURFACE, true),
+            videoStrictForeground = preferences.getBoolean(KEY_VIDEO_STRICT_FOREGROUND, true),
+            qmceVerboseLog = preferences.getBoolean(KEY_QMCE_VERBOSE_LOG, BuildConfig.DEBUG),
+            qlogLocalWriteEnabled = preferences.getBoolean(KEY_QLOG_LOCAL_WRITE, false),
+        )
+    }
 
     fun setShowTimeText(show: Boolean) = update { it.copy(showTimeText = show) }
     fun setShowPageIndicator(show: Boolean) = update { it.copy(showPageIndicator = show) }
@@ -147,6 +167,7 @@ class SettingsViewModel(application: Application) : AndroidViewModel(application
         private const val KEY_SHOW_PAGE_INDICATOR = "show_page_indicator"
         private const val KEY_SHOW_ONLINE_STATUS = "show_online_status"
         private const val KEY_FULLSCREEN_DIALOGS = "fullscreen_dialogs"
+        private const val KEY_SCALE_MIGRATED_021 = "scale_migrated_v021"
         private const val KEY_AUTO_SCALE = "auto_scale"
         private const val KEY_MANUAL_SCALE = "manual_scale"
         private const val KEY_FONT_SCALE = "font_scale"
@@ -154,10 +175,10 @@ class SettingsViewModel(application: Application) : AndroidViewModel(application
         const val KEY_EDGE_SAFE_AREA_SCALE = "edge_safe_area_scale"
         const val KEY_CONTACTS_SORT_MODE = "contacts_sort_mode"
         const val DEFAULT_CONTACTS_SORT_MODE = "category"
-        private const val DEFAULT_MANUAL_SCALE = 1.0f
+        private const val DEFAULT_MANUAL_SCALE = 1.33f
         private const val MIN_MANUAL_SCALE = 0.75f
         private const val MAX_MANUAL_SCALE = 2.20f
-        private const val DEFAULT_FONT_SCALE = 1.0f
+        private const val DEFAULT_FONT_SCALE = 1.05f
         private const val MIN_FONT_SCALE = 0.85f
         private const val MAX_FONT_SCALE = 1.40f
         private const val DEFAULT_EDGE_SAFE_SCALE = 1.0f

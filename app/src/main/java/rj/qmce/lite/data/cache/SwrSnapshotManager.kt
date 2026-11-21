@@ -76,6 +76,9 @@ object SwrSnapshotManager {
                 obj.put("topFlag", info.topFlag.toInt())
                 obj.put("shieldFlag", info.shieldFlag)
                 obj.put("isMsgDisturb", info.isMsgDisturb)
+                obj.put("atType", info.atType)
+                obj.put("specialCareFlag", info.specialCareFlag.toInt())
+                obj.put("isOnlineMsg", info.isOnlineMsg)
                 array.put(obj)
             }
             atomicWrite(getFile(context, "chat", uin), array.toString())
@@ -114,6 +117,9 @@ object SwrSnapshotManager {
                     topFlag = obj.optInt("topFlag").toByte()
                     shieldFlag = obj.optLong("shieldFlag")
                     isMsgDisturb = obj.optBoolean("isMsgDisturb")
+                    atType = obj.optInt("atType", 0)
+                    specialCareFlag = obj.optInt("specialCareFlag", 0).toByte()
+                    isOnlineMsg = obj.optBoolean("isOnlineMsg", false)
                     val abs = obj.optString("abstractText")
                     if (abs.isNotEmpty()) {
                         abstractContent = arrayListOf(MsgAbstractElement().apply { content = abs })

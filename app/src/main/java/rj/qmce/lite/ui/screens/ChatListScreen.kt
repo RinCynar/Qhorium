@@ -7,9 +7,14 @@ import android.content.IntentFilter
 import android.util.Log
 import androidx.compose.animation.Crossfade
 import androidx.compose.animation.core.tween
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxScope
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Notifications
 import androidx.compose.runtime.Composable
@@ -18,8 +23,10 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.unit.dp
 import androidx.core.content.ContextCompat
 import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.wear.compose.foundation.lazy.AutoCenteringParams
@@ -27,6 +34,8 @@ import androidx.wear.compose.foundation.lazy.ScalingLazyColumn
 import androidx.wear.compose.foundation.lazy.items
 import androidx.wear.compose.foundation.lazy.rememberScalingLazyListState
 import androidx.wear.compose.material3.Button
+import androidx.wear.compose.material3.ButtonDefaults
+import androidx.wear.compose.material3.CompactButton
 import androidx.wear.compose.material3.Icon
 import androidx.wear.compose.material3.Text
 import com.tencent.qqnt.kernel.nativeinterface.RecentContactInfo
@@ -137,17 +146,30 @@ fun ChatListScreen(
                             }
                         }
                         item(key = "notification-bell") {
-                            Button(
-                                onClick = onOpenNotificationCenter,
-                                modifier = Modifier.fillMaxWidth(),
-                                icon = {
-                                    Icon(
-                                        Icons.Outlined.Notifications,
-                                        contentDescription = "通知中心",
-                                    )
-                                },
+                            Box(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(top = 10.dp, bottom = 6.dp),
+                                contentAlignment = Alignment.Center,
                             ) {
-                                Text("通知中心")
+                                Button(
+                                    onClick = onOpenNotificationCenter,
+                                    colors = ButtonDefaults.filledTonalButtonColors(),
+                                    modifier = Modifier.size(width = 56.dp, height = 48.dp),
+                                    shape = RoundedCornerShape(24.dp),
+                                    contentPadding = PaddingValues(0.dp),
+                                ) {
+                                    Box(
+                                        modifier = Modifier.fillMaxSize(),
+                                        contentAlignment = Alignment.Center,
+                                    ) {
+                                        Icon(
+                                            imageVector = Icons.Outlined.Notifications,
+                                            contentDescription = "通知",
+                                            modifier = Modifier.size(24.dp),
+                                        )
+                                    }
+                                }
                             }
                         }
                         items(

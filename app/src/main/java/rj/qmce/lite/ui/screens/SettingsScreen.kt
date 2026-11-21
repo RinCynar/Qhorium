@@ -50,9 +50,9 @@ import rj.qmce.lite.viewmodel.SettingsViewModel
 @Composable
 fun SettingsScreen(
     onOpenAppearance: () -> Unit,
-    onOpenInteraction: () -> Unit,
+    onOpenInteraction: () -> Unit = onOpenAppearance,
     onOpenNotifications: () -> Unit,
-    onOpenBackground: () -> Unit,
+    onOpenBackground: () -> Unit = onOpenAppearance,
     onOpenData: () -> Unit,
     onOpenAbout: () -> Unit,
 ) {
@@ -73,60 +73,40 @@ fun SettingsScreen(
             }
             item(key = "settings-appearance") {
                 SettingsHubEntry(
-                    title = "外观",
-                    subtitle = "时间、缩放与安全区",
+                    title = "外观与显示",
+                    subtitle = "时间、缩放、分页与安全区",
                     icon = Icons.Default.Settings,
-                    reportName = "外观",
+                    reportName = "外观与显示",
                     onClick = onOpenAppearance,
                     transformationSpec = transformationSpec,
                 )
             }
-            item(key = "settings-interaction") {
-                SettingsHubEntry(
-                    title = "操作",
-                    subtitle = "分页与全屏交互",
-                    icon = Icons.Default.Refresh,
-                    reportName = "操作",
-                    onClick = onOpenInteraction,
-                    transformationSpec = transformationSpec,
-                )
-            }
             item(key = "settings-notifications") {
-                SettingsNavButton(
-                    icon = Icons.Default.Notifications,
+                SettingsHubEntry(
                     title = "消息通知",
-                    subtitle = "私聊、群与系统通知",
+                    subtitle = "私聊、群聊与系统通知",
+                    icon = Icons.Default.Notifications,
+                    reportName = "消息通知",
                     onClick = onOpenNotifications,
-                    transformation = SurfaceTransformation(transformationSpec),
-                    modifier = Modifier.transformedHeight(this, transformationSpec),
-                )
-            }
-            item(key = "settings-background") {
-                SettingsNavButton(
-                    icon = Icons.Default.Sync,
-                    title = "后台",
-                    subtitle = "保活与刷新",
-                    onClick = onOpenBackground,
-                    transformation = SurfaceTransformation(transformationSpec),
-                    modifier = Modifier.transformedHeight(this, transformationSpec),
+                    transformationSpec = transformationSpec,
                 )
             }
             item(key = "settings-data") {
                 SettingsHubEntry(
-                    title = "数据",
-                    subtitle = "同步与缓存",
+                    title = "存储与数据",
+                    subtitle = "空间占用统计与缓存清理",
                     icon = Icons.Default.DeleteSweep,
-                    reportName = "数据",
+                    reportName = "存储与数据",
                     onClick = onOpenData,
                     transformationSpec = transformationSpec,
                 )
             }
             item(key = "settings-about") {
                 SettingsHubEntry(
-                    title = "关于",
-                    subtitle = "版本与应用信息",
+                    title = "关于应用",
+                    subtitle = "版本与架构信息",
                     icon = Icons.Default.Info,
-                    reportName = "关于",
+                    reportName = "关于应用",
                     onClick = onOpenAbout,
                     transformationSpec = transformationSpec,
                 )
@@ -305,6 +285,23 @@ fun AppearanceSettingsScreen(
                     steps = 24,
                     valueRange = 0.25f..1.5f,
                     transformationSpec = transformationSpec,
+                )
+            }
+            item(key = "sec-nav") {
+                SettingsSubHeader(
+                    text = "界面与导航",
+                    transformation = SurfaceTransformation(transformationSpec),
+                    modifier = Modifier.transformedHeight(this, transformationSpec),
+                )
+            }
+            item(key = "appearance-page-indicator") {
+                SettingsSwitch(
+                    checked = settings.showPageIndicator,
+                    onCheckedChange = settingsVm::setShowPageIndicator,
+                    label = "分页指示器",
+                    secondaryLabel = "显示四屏主页导航点",
+                    transformation = SurfaceTransformation(transformationSpec),
+                    modifier = Modifier.transformedHeight(this, transformationSpec),
                 )
             }
         }

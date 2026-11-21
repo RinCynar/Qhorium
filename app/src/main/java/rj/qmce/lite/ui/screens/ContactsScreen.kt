@@ -8,15 +8,21 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxScope
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Bookmarks
 import androidx.compose.material.icons.filled.ExpandLess
+import androidx.compose.material.icons.filled.Folder
+import androidx.compose.material.icons.filled.Group
 import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.automirrored.filled.Sort
@@ -88,6 +94,7 @@ fun ContactsScreen(
     val transformationSpec = rememberTransformationSpec()
     var showSearch by remember { mutableStateOf(false) }
     var showSortPicker by remember { mutableStateOf(false) }
+    var showJumpPicker by remember { mutableStateOf(false) }
     var query by remember { mutableStateOf("") }
     val normalizedQuery = query.trim().lowercase(Locale.ROOT)
     val visibleCategories = remember(categories, normalizedQuery) {
@@ -103,6 +110,31 @@ fun ContactsScreen(
         listState.layoutInfo.visibleItems.firstOrNull()?.index ?: 0
     val showScrollToTop = firstVisibleItemIndex > 0
 
+    val scrollToIndexForTarget: (String) -> Int = { targetKey ->
+        var idx = 0
+        if (showScrollToTop) idx++
+        if (statusText.isNotBlank() && (statusText.contains("失败") || statusText.contains("不可用") || statusText.contains("错误") || statusText.contains("内核"))) idx++
+        idx++ // toolbar
+        var targetIndex = idx
+        if (targetKey == "groups") {
+            for (cat in visibleCategories) {
+                idx++ // category header
+                idx += cat.buddies.size
+            }
+            targetIndex = idx // groups header
+        } else {
+            for (cat in visibleCategories) {
+                if (targetKey == "category:${cat.id}") {
+                    targetIndex = idx
+                    break
+                }
+                idx++ // category header
+                idx += cat.buddies.size
+            }
+        }
+        targetIndex
+    }
+
     LaunchedEffect(settings.contactsSortMode) {
         vm.setSortMode(settings.contactsSortMode)
     }
@@ -111,6 +143,20 @@ fun ContactsScreen(
         if (uin.isNotBlank()) {
             vm.attachAccount(context, uin)
         }
+    }
+
+    if (showJumpPicker) {
+        ContactsJumpPickerScreen(
+            categories = visibleCategories,
+            hasGroups = groups.isNotEmpty(),
+            onSelectTarget = { targetKey ->
+                showJumpPicker = false
+                val targetIndex = scrollToIndexForTarget(targetKey)
+                scope.launch { listState.animateScrollToItem(targetIndex) }
+            },
+            onBack = { showJumpPicker = false },
+        )
+        return
     }
 
     if (showSortPicker) {
@@ -205,24 +251,70 @@ fun ContactsScreen(
                                 modifier = Modifier
                                     .fillMaxWidth()
                                     .transformedHeight(this, transformationSpec)
-                                    .padding(horizontal = 4.dp, vertical = 2.dp),
+                                    .padding(horizontal = 14.dp, vertical = 6.dp),
                                 verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.SpaceEvenly,
+                                horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally),
                             ) {
-                                CompactButton(
+                                Button(
                                     onClick = { showSearch = true },
-                                    icon = {
-                                        Icon(Icons.Default.Search, contentDescription = "搜索联系人")
-                                    },
-                                    label = { Text("搜索") },
-                                )
-                                CompactButton(
+                                    colors = ButtonDefaults.filledTonalButtonColors(),
+                                    modifier = Modifier
+                                        .weight(1f)
+                                        .height(48.dp),
+                                    shape = RoundedCornerShape(24.dp),
+                                    contentPadding = PaddingValues(0.dp),
+                                ) {
+                                    Box(
+                                        modifier = Modifier.fillMaxSize(),
+                                        contentAlignment = Alignment.Center,
+                                    ) {
+                                        Icon(
+                                            imageVector = Icons.Default.Search,
+                                            contentDescription = "搜索",
+                                            modifier = Modifier.size(22.dp),
+                                        )
+                                    }
+                                }
+                                Button(
+                                    onClick = { showJumpPicker = true },
+                                    colors = ButtonDefaults.filledTonalButtonColors(),
+                                    modifier = Modifier
+                                        .weight(1f)
+                                        .height(48.dp),
+                                    shape = RoundedCornerShape(24.dp),
+                                    contentPadding = PaddingValues(0.dp),
+                                ) {
+                                    Box(
+                                        modifier = Modifier.fillMaxSize(),
+                                        contentAlignment = Alignment.Center,
+                                    ) {
+                                        Icon(
+                                            imageVector = Icons.Default.Bookmarks,
+                                            contentDescription = "跳转",
+                                            modifier = Modifier.size(22.dp),
+                                        )
+                                    }
+                                }
+                                Button(
                                     onClick = { showSortPicker = true },
-                                    icon = {
-                                        Icon(Icons.AutoMirrored.Filled.Sort, contentDescription = "排序")
-                                    },
-                                    label = { Text("排序") },
-                                )
+                                    colors = ButtonDefaults.filledTonalButtonColors(),
+                                    modifier = Modifier
+                                        .weight(1f)
+                                        .height(48.dp),
+                                    shape = RoundedCornerShape(24.dp),
+                                    contentPadding = PaddingValues(0.dp),
+                                ) {
+                                    Box(
+                                        modifier = Modifier.fillMaxSize(),
+                                        contentAlignment = Alignment.Center,
+                                    ) {
+                                        Icon(
+                                            imageVector = Icons.AutoMirrored.Filled.Sort,
+                                            contentDescription = "排序",
+                                            modifier = Modifier.size(22.dp),
+                                        )
+                                    }
+                                }
                             }
                         }
                         visibleCategories.forEach { category ->
@@ -673,5 +765,69 @@ private fun ContactAvatar(
             style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.Bold,
             color = scheme.primary,
         )
+    }
+}
+
+@Composable
+private fun ContactsJumpPickerScreen(
+    categories: List<ContactsViewModel.UiCategory>,
+    hasGroups: Boolean,
+    onSelectTarget: (String) -> Unit,
+    onBack: () -> Unit,
+) {
+    BackHandler(onBack = onBack)
+    val listState = rememberTransformingLazyColumnState()
+    val transformationSpec = rememberTransformationSpec()
+    QmceScreenScaffold(scrollState = listState) { contentPadding ->
+        TransformingLazyColumn(
+            state = listState,
+            modifier = Modifier.fillMaxSize(),
+            contentPadding = contentPadding,
+        ) {
+            item(key = "jump-header") {
+                QmceListHeader(
+                    text = "快速定位",
+                    modifier = Modifier.transformedHeight(this, transformationSpec),
+                    transformation = SurfaceTransformation(transformationSpec),
+                )
+            }
+            if (hasGroups) {
+                item(key = "jump-groups") {
+                    Button(
+                        onClick = { onSelectTarget("groups") },
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .transformedHeight(this, transformationSpec)
+                            .minimumVerticalContentPadding(ButtonDefaults.minimumVerticalListContentPadding)
+                            .padding(horizontal = 8.dp, vertical = 2.dp),
+                        transformation = SurfaceTransformation(transformationSpec),
+                        colors = ButtonDefaults.filledVariantButtonColors(),
+                        contentPadding = ButtonDefaults.ButtonWithLargeIconContentPadding,
+                        icon = { Icon(Icons.Default.Group, contentDescription = null) },
+                    ) {
+                        Text("群聊")
+                    }
+                }
+            }
+            categories.forEach { category ->
+                item(key = "jump-category:${category.id}") {
+                    Button(
+                        onClick = { onSelectTarget("category:${category.id}") },
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .transformedHeight(this, transformationSpec)
+                            .minimumVerticalContentPadding(ButtonDefaults.minimumVerticalListContentPadding)
+                            .padding(horizontal = 8.dp, vertical = 2.dp),
+                        transformation = SurfaceTransformation(transformationSpec),
+                        colors = ButtonDefaults.filledTonalButtonColors(),
+                        contentPadding = ButtonDefaults.ButtonWithLargeIconContentPadding,
+                        icon = { Icon(Icons.Default.Folder, contentDescription = null) },
+                        secondaryLabel = { Text("${category.buddies.size} 位好友") },
+                    ) {
+                        Text(category.name.ifBlank { "我的好友" }, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    }
+                }
+            }
+        }
     }
 }

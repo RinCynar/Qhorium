@@ -18,9 +18,9 @@ import rj.qmce.lite.AppConfig
 @Composable
 fun QmceTheme(
     navController: NavController? = null,
-    autoScale: Boolean = true,
-    manualScale: Float = 1.0f,
-    fontScale: Float = 1.0f,
+    autoScale: Boolean = false,
+    manualScale: Float = 1.33f,
+    fontScale: Float = 1.05f,
     edgeSafeAreaEnabled: Boolean = true,
     edgeSafeAreaScale: Float = 1.0f,
     content: @Composable () -> Unit,
