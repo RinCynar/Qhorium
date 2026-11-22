@@ -203,4 +203,6 @@
     <string name="chat_list_preview_unknown">[ä¸æ˜Ž]</string>
     <string name="chat_list_preview_video">[å‹•ç”»]</string>
     <string name="chat_list_preview_mentioned">[ãƒ¡ãƒ³ã‚·ãƒ§ãƒ³]</string>
+    <string name="common_retry">再試行</string>
+    <string name="common_refresh">更新</string>
 </resources>

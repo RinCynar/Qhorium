@@ -203,4 +203,6 @@
     <string name="chat_list_preview_unknown">[Unknown]</string>
     <string name="chat_list_preview_video">[Video]</string>
     <string name="chat_list_preview_mentioned">[Mentioned]</string>
+    <string name="common_retry">Retry</string>
+    <string name="common_refresh">Refresh</string>
 </resources>
