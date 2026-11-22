@@ -13,6 +13,7 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.platform.ComposeView
 import androidx.compose.ui.platform.ViewCompositionStrategy
 import androidx.fragment.app.FragmentActivity
+import rj.qmce.lite.R
 import rj.qmce.lite.data.call.CallMode
 import rj.qmce.lite.data.call.CallPhase
 import rj.qmce.lite.data.call.QmceCallController
@@ -169,8 +170,8 @@ open class QmceCallActivity : FragmentActivity() {
         if (state.mode != CallMode.Voice) return
         if (!prefs.getBoolean(SettingsViewModel.KEY_VOICE_BACKGROUND, true)) return
         if (state.phase !in setOf(CallPhase.Outgoing, CallPhase.Connecting, CallPhase.Active)) return
-        val name = state.peer?.name?.takeIf { it.isNotBlank() } ?: "语音通话"
-        QmcePromotedOngoing.showVoiceOngoing(this, name, "语音通话中")
+        val name = state.peer?.name?.takeIf { it.isNotBlank() } ?: getString(R.string.call_type_voice)
+        QmcePromotedOngoing.showVoiceOngoing(this, name, getString(R.string.call_ongoing))
     }
 
     @Suppress("DEPRECATION")

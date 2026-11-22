@@ -38,6 +38,7 @@ import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.wear.compose.foundation.lazy.TransformingLazyColumn
@@ -49,6 +50,7 @@ import androidx.wear.compose.material3.CircularProgressIndicator
 import androidx.wear.compose.material3.EdgeButton
 import androidx.wear.compose.material3.Icon
 import androidx.wear.compose.material3.MaterialTheme
+import rj.qmce.lite.R
 import rj.qmce.lite.ui.wear.QmceScreenScaffold
 import androidx.wear.compose.material3.SurfaceTransformation
 import androidx.wear.compose.material3.Text
@@ -101,7 +103,7 @@ fun LocalImagePickerScreen(
     ) {
         value = withContext(Dispatchers.IO) {
             runCatching { GalleryLoadState.Ready(loadRecentImages(context)) }
-                .getOrElse { GalleryLoadState.Error(it.message ?: "无法读取本地图片") }
+                .getOrElse { GalleryLoadState.Error(it.message ?: context.getString(R.string.local_image_load_failed)) }
         }
     }
     val scheme = MaterialTheme.colorScheme
@@ -132,13 +134,13 @@ fun LocalImagePickerScreen(
                             onConfirmClick()
                         },
                         enabled = selectedUris.isNotEmpty(),
-                    ) { Text("添加 ${selectedUris.size}") }
+                    ) { Text(stringResource(R.string.local_image_add_count, selectedUris.size)) }
                 }
             } else {
                 EdgeButton(
                     onClick = onConfirmClick,
                     enabled = selectedUris.isNotEmpty(),
-                ) { Text("添加 ${selectedUris.size}") }
+                ) { Text(stringResource(R.string.local_image_add_count, selectedUris.size)) }
             }
         },
         edgeButtonSpacing = LocalQmceAdaptive.current.edgeButtonSpacing,
@@ -175,7 +177,7 @@ fun LocalImagePickerScreen(
                         contentAlignment = Alignment.Center,
                     ) {
                         Text(
-                            "没有可用图片",
+                            stringResource(R.string.local_image_empty),
                             color = scheme.onSurfaceVariant,
                             style = MaterialTheme.typography.bodySmall
                         )
@@ -236,7 +238,7 @@ fun LocalImagePickerScreen(
                                             if (isAdded) {
                                                 Icon(
                                                     imageVector = Icons.Default.Check,
-                                                    contentDescription = "已添加",
+                                                    contentDescription = stringResource(R.string.local_image_cd_added),
                                                     tint = scheme.onPrimary,
                                                     modifier = Modifier.size(14.dp),
                                                 )

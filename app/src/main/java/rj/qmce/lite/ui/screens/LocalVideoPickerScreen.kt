@@ -37,6 +37,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.wear.compose.foundation.lazy.TransformingLazyColumn
 import androidx.wear.compose.foundation.lazy.items
@@ -47,6 +48,7 @@ import androidx.wear.compose.material3.CircularProgressIndicator
 import androidx.wear.compose.material3.EdgeButton
 import androidx.wear.compose.material3.Icon
 import androidx.wear.compose.material3.MaterialTheme
+import rj.qmce.lite.R
 import rj.qmce.lite.ui.wear.QmceScreenScaffold
 import androidx.wear.compose.material3.Text
 import androidx.wear.compose.material3.lazy.rememberTransformationSpec
@@ -90,7 +92,7 @@ fun LocalVideoPickerScreen(
     ) {
         value = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
             runCatching { VideoGalleryLoadState.Ready(loadRecentVideos(context)) }
-                .getOrElse { VideoGalleryLoadState.Error(it.message ?: "无法读取本地视频") }
+                .getOrElse { VideoGalleryLoadState.Error(it.message ?: context.getString(R.string.local_video_load_failed)) }
         }
     }
     var selected by remember { mutableStateOf<Uri?>(null) }
@@ -106,7 +108,7 @@ fun LocalVideoPickerScreen(
             EdgeButton(
                 onClick = { selected?.let(onConfirm) },
                 enabled = selected != null,
-            ) { Text("发送") }
+            ) { Text(stringResource(R.string.common_send)) }
         },
         edgeButtonSpacing = LocalQmceAdaptive.current.edgeButtonSpacing,
     ) { contentPadding ->
@@ -142,7 +144,7 @@ fun LocalVideoPickerScreen(
                         contentAlignment = Alignment.Center,
                     ) {
                         Text(
-                            "没有可用视频",
+                            stringResource(R.string.local_video_empty),
                             color = scheme.onSurfaceVariant,
                             style = MaterialTheme.typography.bodySmall,
                         )
@@ -186,7 +188,7 @@ fun LocalVideoPickerScreen(
                                         ) {
                                             Icon(
                                                 imageVector = Icons.Default.Check,
-                                                contentDescription = "已选择",
+                                                contentDescription = stringResource(R.string.local_video_cd_selected),
                                                 tint = scheme.onPrimary,
                                                 modifier = Modifier.size(14.dp),
                                             )

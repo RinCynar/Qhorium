@@ -18,9 +18,11 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
+import rj.qmce.lite.R
 import androidx.wear.compose.foundation.lazy.TransformingLazyColumn
 import androidx.wear.compose.foundation.lazy.rememberTransformingLazyColumnState
 import androidx.wear.compose.material3.FilledIconButton
@@ -60,7 +62,7 @@ fun ChatComposerMenuScreen(
         ) {
             item(key = "composer-title") {
                 Text(
-                    "文字",
+                    stringResource(R.string.chat_composer_text),
                     style = MaterialTheme.typography.titleMedium,
                     fontWeight = FontWeight.SemiBold,
                     textAlign = TextAlign.Center,
@@ -80,17 +82,17 @@ fun ChatComposerMenuScreen(
                 ) {
                     ComposerCircleAction(
                         icon = Icons.Default.Keyboard,
-                        label = "文字",
+                        label = stringResource(R.string.chat_composer_text),
                         onClick = onOpenText,
                     )
                     ComposerCircleAction(
                         icon = Icons.Default.Mic,
-                        label = "语音",
+                        label = stringResource(R.string.chat_composer_voice),
                         onClick = onOpenVoice,
                     )
                     ComposerCircleAction(
                         icon = Icons.Default.Image,
-                        label = "图片/视频",
+                        label = stringResource(R.string.chat_composer_media),
                         onClick = onOpenMedia,
                         tonal = true,
                     )

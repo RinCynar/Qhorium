@@ -35,6 +35,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
@@ -48,6 +49,7 @@ import androidx.wear.compose.material3.FilledIconButton
 import androidx.wear.compose.material3.Icon
 import androidx.wear.compose.material3.KeepScreenOn
 import androidx.wear.compose.material3.MaterialTheme
+import rj.qmce.lite.R
 import rj.qmce.lite.ui.wear.QmceScreenScaffold
 import androidx.wear.compose.material3.Text
 import androidx.wear.compose.material3.touchTargetAwareSize
@@ -75,6 +77,7 @@ private sealed interface VoiceRecordState {
         val durationMillis: Long,
         val formatType: Int,
         val errorMessage: String? = null,
+        val errorResId: Int? = null,
     ) : VoiceRecordState
 
     data class Translating(
@@ -93,7 +96,7 @@ private sealed interface VoiceRecordState {
         val text: String,
     ) : VoiceRecordState
 
-    data class Error(val message: String) : VoiceRecordState
+    data class Error(val message: String? = null, val messageResId: Int? = null) : VoiceRecordState
 }
 
 @Composable
@@ -158,7 +161,7 @@ fun VoiceRecordScreen(
                                 formatType = if (recorderParam?.d == 1) 1 else 0,
                             )
                         } else {
-                            recordState = VoiceRecordState.Error("录音文件生成失败")
+                            recordState = VoiceRecordState.Error(messageResId = R.string.voice_record_file_failed)
                         }
                     }
                 }
@@ -167,9 +170,11 @@ fun VoiceRecordScreen(
                     mainHandler.post {
                         if (recordState is VoiceRecordState.Recording || recordState is VoiceRecordState.Finalizing) {
                             recorder = null
-                            recordState = VoiceRecordState.Error(
-                                error?.takeIf(String::isNotBlank) ?: "录音失败"
-                            )
+                            recordState = if (error.isNullOrBlank()) {
+                                VoiceRecordState.Error(messageResId = R.string.voice_record_failed)
+                            } else {
+                                VoiceRecordState.Error(message = error)
+                            }
                         }
                     }
                 }
@@ -191,7 +196,12 @@ fun VoiceRecordScreen(
             recordState = VoiceRecordState.Recording
         }.onFailure {
             recorder = null
-            recordState = VoiceRecordState.Error("无法开始录音: ${it.message ?: "未知错误"}")
+            recordState = VoiceRecordState.Error(
+                message = context.getString(
+                    R.string.voice_record_cannot_start,
+                    it.message ?: context.getString(R.string.voice_record_unknown_error),
+                )
+            )
         }
     }
 
@@ -202,7 +212,12 @@ fun VoiceRecordScreen(
         val activeRecorder = recorder
         recorder = null
         runCatching { activeRecorder?.stop() }.onFailure {
-            recordState = VoiceRecordState.Error("无法结束录音: ${it.message ?: "未知错误"}")
+            recordState = VoiceRecordState.Error(
+                message = context.getString(
+                    R.string.voice_record_cannot_stop,
+                    it.message ?: context.getString(R.string.voice_record_unknown_error),
+                )
+            )
         }
     }
 
@@ -228,12 +243,12 @@ fun VoiceRecordScreen(
 
     fun startTranslation(state: VoiceRecordState.Ready) {
         if (!state.pcmFile.isFile || state.pcmFile.length() <= 0L) {
-            recordState = state.copy(errorMessage = "转换所需的 PCM 文件不存在")
+            recordState = state.copy(errorMessage = null, errorResId = R.string.voice_record_pcm_missing)
             return
         }
         val service = translationService()
         if (service == null) {
-            recordState = state.copy(errorMessage = "语音转文字服务不可用")
+            recordState = state.copy(errorMessage = null, errorResId = R.string.voice_record_service_unavailable)
             return
         }
         val requestId = translationRequestId + 1L
@@ -269,7 +284,8 @@ fun VoiceRecordScreen(
                                     pcmFile = current.pcmFile,
                                     durationMillis = current.durationMillis,
                                     formatType = current.formatType,
-                                    errorMessage = "转换失败，可重试或发送原语音",
+                                    errorMessage = null,
+                                    errorResId = R.string.voice_record_convert_failed,
                                 )
                                 return@post
                             }
@@ -282,7 +298,8 @@ fun VoiceRecordScreen(
                                         pcmFile = current.pcmFile,
                                         durationMillis = current.durationMillis,
                                         formatType = current.formatType,
-                                        errorMessage = "没有识别到内容，可重试或发送原语音",
+                                        errorMessage = null,
+                                        errorResId = R.string.voice_record_empty_result,
                                     )
                                 } else {
                                     VoiceRecordState.Transcribed(
@@ -308,7 +325,8 @@ fun VoiceRecordScreen(
                     pcmFile = state.pcmFile,
                     durationMillis = state.durationMillis,
                     formatType = state.formatType,
-                    errorMessage = "转换失败，可重试或发送原语音",
+                    errorMessage = null,
+                    errorResId = R.string.voice_record_convert_failed,
                 )
             }
         }
@@ -345,7 +363,7 @@ fun VoiceRecordScreen(
         ActivityResultContracts.RequestPermission(),
     ) { granted ->
         if (granted) beginRecording()
-        else recordState = VoiceRecordState.Error("未获得录音权限")
+        else recordState = VoiceRecordState.Error(messageResId = R.string.voice_record_no_permission)
     }
 
     LaunchedEffect(recordState, startedAt) {
@@ -394,16 +412,16 @@ fun VoiceRecordScreen(
     }
 
     val stateLabel = when (val state = recordState) {
-        VoiceRecordState.Idle -> "点击开始录音"
-        VoiceRecordState.Recording -> "正在录音"
-        VoiceRecordState.Finalizing -> "正在保存录音"
-        is VoiceRecordState.Ready -> state.errorMessage ?: "录音已完成"
-        is VoiceRecordState.Translating -> "正在转文字"
-        is VoiceRecordState.Transcribed -> "转写完成"
-        is VoiceRecordState.Error -> state.message
+        VoiceRecordState.Idle -> stringResource(R.string.voice_record_status_idle)
+        VoiceRecordState.Recording -> stringResource(R.string.voice_record_status_recording)
+        VoiceRecordState.Finalizing -> stringResource(R.string.voice_record_status_finalizing)
+        is VoiceRecordState.Ready -> state.errorMessage ?: state.errorResId?.let { stringResource(it) } ?: stringResource(R.string.voice_record_status_ready)
+        is VoiceRecordState.Translating -> stringResource(R.string.voice_record_status_translating)
+        is VoiceRecordState.Transcribed -> stringResource(R.string.voice_record_status_transcribed)
+        is VoiceRecordState.Error -> state.message ?: state.messageResId?.let { stringResource(it) } ?: ""
     }
     val hasError = recordState is VoiceRecordState.Error ||
-        (recordState as? VoiceRecordState.Ready)?.errorMessage != null
+        (recordState as? VoiceRecordState.Ready)?.let { it.errorMessage != null || it.errorResId != null } == true
 
     // Prevent the watch screen from sleeping while the user is recording/reviewing a voice message.
     KeepScreenOn()
@@ -431,7 +449,7 @@ fun VoiceRecordScreen(
             )
             if (recordState is VoiceRecordState.Recording) {
                 Text(
-                    "再次点击结束录音",
+                    stringResource(R.string.voice_record_tap_to_stop),
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     style = MaterialTheme.typography.bodySmall
                 )
@@ -478,7 +496,7 @@ fun VoiceRecordScreen(
                             contentColor = MaterialTheme.colorScheme.onPrimary,
                         ),
                     ) {
-                        Icon(Icons.Default.Mic, contentDescription = "开始录音")
+                        Icon(Icons.Default.Mic, contentDescription = stringResource(R.string.voice_record_cd_start))
                     }
                 }
 
@@ -491,7 +509,7 @@ fun VoiceRecordScreen(
                             contentColor = MaterialTheme.colorScheme.onError,
                         ),
                     ) {
-                        Icon(Icons.Default.Stop, contentDescription = "结束录音")
+                        Icon(Icons.Default.Stop, contentDescription = stringResource(R.string.voice_record_cd_stop))
                     }
                     Spacer(Modifier.height(8.dp))
                     CompactButton(
@@ -500,7 +518,7 @@ fun VoiceRecordScreen(
                             containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
                             contentColor = MaterialTheme.colorScheme.onSurface,
                         ),
-                        icon = { Icon(Icons.Default.Close, contentDescription = "取消录音") },
+                        icon = { Icon(Icons.Default.Close, contentDescription = stringResource(R.string.voice_record_cd_cancel)) },
                     )
                 }
 
@@ -520,7 +538,7 @@ fun VoiceRecordScreen(
                                 containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
                                 contentColor = MaterialTheme.colorScheme.onSurface,
                             ),
-                            icon = { Icon(Icons.Default.Refresh, contentDescription = "重录") },
+                            icon = { Icon(Icons.Default.Refresh, contentDescription = stringResource(R.string.voice_record_cd_rerecord)) },
                         )
                         val translateInteraction = remember { MutableInteractionSource() }
                         CompactButton(
@@ -531,7 +549,7 @@ fun VoiceRecordScreen(
                                 containerColor = MaterialTheme.colorScheme.secondaryContainer,
                                 contentColor = MaterialTheme.colorScheme.onSecondaryContainer,
                             ),
-                            icon = { Icon(Icons.Default.TextFields, contentDescription = "转文字") },
+                            icon = { Icon(Icons.Default.TextFields, contentDescription = stringResource(R.string.voice_record_cd_to_text)) },
                         )
                         val sendInteraction = remember { MutableInteractionSource() }
                         CompactButton(
@@ -545,7 +563,7 @@ fun VoiceRecordScreen(
                             icon = {
                                 Icon(
                                     Icons.AutoMirrored.Filled.Send,
-                                    contentDescription = "发送"
+                                    contentDescription = stringResource(R.string.common_send),
                                 )
                             },
                         )
@@ -568,7 +586,7 @@ fun VoiceRecordScreen(
                                 containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
                                 contentColor = MaterialTheme.colorScheme.onSurface,
                             ),
-                            icon = { Icon(Icons.Default.Close, contentDescription = "取消转文字") },
+                            icon = { Icon(Icons.Default.Close, contentDescription = stringResource(R.string.voice_record_cd_cancel_transcribe)) },
                         )
                         val sendOriginalInteraction = remember { MutableInteractionSource() }
                         CompactButton(
@@ -588,7 +606,7 @@ fun VoiceRecordScreen(
                                 containerColor = MaterialTheme.colorScheme.primary,
                                 contentColor = MaterialTheme.colorScheme.onPrimary,
                             ),
-                            icon = { Icon(Icons.AutoMirrored.Filled.Send, contentDescription = "发送原语音") },
+                            icon = { Icon(Icons.AutoMirrored.Filled.Send, contentDescription = stringResource(R.string.voice_record_cd_send_original)) },
                         )
                     }
                 }
@@ -605,7 +623,7 @@ fun VoiceRecordScreen(
                                 containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
                                 contentColor = MaterialTheme.colorScheme.onSurface,
                             ),
-                            icon = { Icon(Icons.Default.Refresh, contentDescription = "重录") },
+                            icon = { Icon(Icons.Default.Refresh, contentDescription = stringResource(R.string.voice_record_cd_rerecord)) },
                         )
                         val useTextInteraction = remember { MutableInteractionSource() }
                         CompactButton(
@@ -616,7 +634,7 @@ fun VoiceRecordScreen(
                                 containerColor = MaterialTheme.colorScheme.primary,
                                 contentColor = MaterialTheme.colorScheme.onPrimary,
                             ),
-                            icon = { Icon(Icons.Default.Check, contentDescription = "使用文字") },
+                            icon = { Icon(Icons.Default.Check, contentDescription = stringResource(R.string.voice_record_cd_use_text)) },
                         )
                         val sendOriginalInteraction = remember { MutableInteractionSource() }
                         CompactButton(
@@ -636,7 +654,7 @@ fun VoiceRecordScreen(
                                 containerColor = MaterialTheme.colorScheme.secondaryContainer,
                                 contentColor = MaterialTheme.colorScheme.onSecondaryContainer,
                             ),
-                            icon = { Icon(Icons.AutoMirrored.Filled.Send, contentDescription = "发送原语音") },
+                            icon = { Icon(Icons.AutoMirrored.Filled.Send, contentDescription = stringResource(R.string.voice_record_cd_send_original)) },
                         )
                     }
                 }

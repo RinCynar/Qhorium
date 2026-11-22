@@ -22,7 +22,9 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
+import rj.qmce.lite.R
 import androidx.wear.compose.foundation.lazy.TransformingLazyColumn
 import androidx.wear.compose.foundation.lazy.items
 import androidx.wear.compose.foundation.lazy.rememberTransformingLazyColumnState
@@ -50,9 +52,11 @@ fun ChatMembersScreen(
     onOpenMember: (GroupMemberRepository.Member) -> Unit,
     onBack: () -> Unit,
 ) {
+    vm.setUiContext(androidx.compose.ui.platform.LocalContext.current)
     val members by vm.groupMembers.collectAsState()
     val loading by vm.groupMembersLoading.collectAsState()
     val error by vm.groupMembersError.collectAsState()
+    val errorResource by vm.groupMembersErrorResource.collectAsState()
     val memberLevels by vm.groupMemberLevels.collectAsState()
     var query by remember { mutableStateOf("") }
     val normalizedQuery = query.trim().lowercase(Locale.ROOT)
@@ -91,7 +95,7 @@ fun ChatMembersScreen(
                         .padding(vertical = 2.dp),
                     transformation = SurfaceTransformation(transformationSpec),
                 ) {
-                    Icon(Icons.Default.Refresh, contentDescription = "刷新群成员")
+                    Icon(Icons.Default.Refresh, contentDescription = stringResource(R.string.chat_members_cd_refresh))
                 }
             }
             item(key = "members-search") {
@@ -108,7 +112,7 @@ fun ChatMembersScreen(
                     cursorBrush = SolidColor(MaterialTheme.colorScheme.primary),
                     decorationBox = { inner ->
                         if (query.isBlank()) Text(
-                            "搜索昵称、群名片、QQ号或 UID",
+                            stringResource(R.string.chat_members_search_hint),
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.outline
                         )
@@ -125,7 +129,7 @@ fun ChatMembersScreen(
                         strokeWidth = 2.dp,
                     )
                 }
-            } else if (error != null && members.isEmpty()) {
+            } else if ((error != null || errorResource != null) && members.isEmpty()) {
                 item(key = "members-error") {
                     Column(
                         modifier = Modifier
@@ -134,7 +138,7 @@ fun ChatMembersScreen(
                         horizontalAlignment = Alignment.CenterHorizontally,
                     ) {
                         Text(
-                            error ?: "获取群成员失败",
+                            error ?: stringResource(errorResource ?: R.string.chat_members_fetch_failed),
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.error
                         )
@@ -148,13 +152,13 @@ fun ChatMembersScreen(
                             modifier = Modifier
                                 .minimumVerticalContentPadding(ButtonDefaults.minimumVerticalListContentPadding),
                             transformation = SurfaceTransformation(transformationSpec),
-                        ) { Text("重试") }
+                        ) { Text(stringResource(R.string.common_retry)) }
                     }
                 }
             } else if (visibleMembers.isEmpty()) {
                 item(key = "members-empty") {
                     Text(
-                        "没有匹配成员",
+                        stringResource(R.string.chat_members_no_match),
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.outline,
                         modifier = Modifier.transformedHeight(this, transformationSpec),
@@ -222,11 +226,12 @@ private fun GroupMemberRow(
     }
 }
 
+@Composable
 private fun GroupMemberRepository.Member.roleLabel(): String = when (role.uppercase(Locale.ROOT)) {
-    "OWNER" -> "群主"
-    "ADMIN" -> "管理员"
-    "MEMBER" -> "成员"
-    "STRANGER" -> "陌生人"
+    "OWNER" -> stringResource(R.string.chat_member_role_owner)
+    "ADMIN" -> stringResource(R.string.chat_member_role_admin)
+    "MEMBER" -> stringResource(R.string.chat_member_role_member)
+    "STRANGER" -> stringResource(R.string.chat_member_role_stranger)
     else -> ""
 }
 

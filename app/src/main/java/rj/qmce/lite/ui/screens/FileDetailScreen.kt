@@ -14,9 +14,11 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import rj.qmce.lite.R
 import androidx.wear.compose.foundation.lazy.TransformingLazyColumn
 import androidx.wear.compose.foundation.lazy.rememberTransformingLazyColumnState
 import androidx.wear.compose.material3.Button
@@ -67,7 +69,7 @@ internal fun FileDetailScreen(
         ) {
             item(key = "file-detail-header") {
                 QmceListHeader(
-                    text = "文件详情",
+                    text = stringResource(R.string.file_detail_title),
                     modifier = Modifier.transformedHeight(this, transformationSpec),
                     transformation = SurfaceTransformation(transformationSpec),
                 )
@@ -88,14 +90,14 @@ internal fun FileDetailScreen(
             }
             item(key = "file-info-header") {
                 QmceListHeader(
-                    text = "信息",
+                    text = stringResource(R.string.file_detail_info_section),
                     modifier = Modifier.transformedHeight(this, transformationSpec),
                     transformation = SurfaceTransformation(transformationSpec),
                 )
             }
             item(key = "file-size") {
                 FileDetailInfoRow(
-                    label = "大小",
+                    label = stringResource(R.string.file_detail_size),
                     value = Formatter.formatShortFileSize(context, content.sizeBytes),
                     modifier = Modifier.transformedHeight(this, transformationSpec),
                     transformation = SurfaceTransformation(transformationSpec),
@@ -103,7 +105,7 @@ internal fun FileDetailScreen(
             }
             item(key = "file-status") {
                 FileDetailInfoRow(
-                    label = "状态",
+                    label = stringResource(R.string.file_detail_status),
                     value = status,
                     modifier = Modifier.transformedHeight(this, transformationSpec),
                     transformation = SurfaceTransformation(transformationSpec),
@@ -112,7 +114,7 @@ internal fun FileDetailScreen(
             content.progress?.takeIf { localFile == null }?.let { progress ->
                 item(key = "file-progress") {
                     FileDetailInfoRow(
-                        label = "进度",
+                        label = stringResource(R.string.file_detail_progress),
                         value = "$progress%",
                         modifier = Modifier.transformedHeight(this, transformationSpec),
                         transformation = SurfaceTransformation(transformationSpec),
@@ -122,7 +124,7 @@ internal fun FileDetailScreen(
             content.downloadError?.takeIf { localFile == null }?.let { error ->
                 item(key = "file-download-error") {
                     FileDetailInfoRow(
-                        label = "下载",
+                        label = stringResource(R.string.file_detail_download),
                         value = error,
                         modifier = Modifier.transformedHeight(this, transformationSpec),
                         transformation = SurfaceTransformation(transformationSpec),
@@ -132,7 +134,7 @@ internal fun FileDetailScreen(
             fileExtensionLabel(content.name)?.let { type ->
                 item(key = "file-type") {
                     FileDetailInfoRow(
-                        label = "类型",
+                        label = stringResource(R.string.file_detail_type),
                         value = type,
                         modifier = Modifier.transformedHeight(this, transformationSpec),
                         transformation = SurfaceTransformation(transformationSpec),
@@ -142,7 +144,7 @@ internal fun FileDetailScreen(
             expiry?.let { expiryText ->
                 item(key = "file-expiry") {
                     FileDetailInfoRow(
-                        label = "到期",
+                        label = stringResource(R.string.file_detail_expire),
                         value = expiryText,
                         modifier = Modifier.transformedHeight(this, transformationSpec),
                         transformation = SurfaceTransformation(transformationSpec),
@@ -177,7 +179,7 @@ internal fun FileDetailScreen(
                         colors = ButtonDefaults.filledTonalButtonColors(),
                         icon = { Icon(Icons.Default.Share, contentDescription = null) },
                     ) {
-                        Text("分享")
+                        Text(stringResource(R.string.common_share))
                     }
                 }
             }
@@ -192,7 +194,7 @@ internal fun FileDetailScreen(
                     onClick = { onOpenLocalFile(localFile) },
                     modifier = Modifier.fillMaxWidth(),
                 ) {
-                    Text("打开")
+                    Text(stringResource(R.string.common_open))
                 }
             },
             content = listBody,
@@ -236,15 +238,16 @@ private fun FileDetailInfoRow(
     }
 }
 
+@Composable
 private fun fileTransferStatus(
     content: ChatDetailViewModel.MessageContent.File,
     hasLocalFile: Boolean,
 ): String = when {
-    hasLocalFile -> "已缓存"
-    content.invalidState != null && content.invalidState != 0 -> "文件不可用"
-    content.isDownloading -> "正在请求"
+    hasLocalFile -> stringResource(R.string.file_detail_status_cached)
+    content.invalidState != null && content.invalidState != 0 -> stringResource(R.string.file_detail_status_unavailable)
+    content.isDownloading -> stringResource(R.string.file_detail_status_requesting)
     content.downloadError != null -> content.downloadError
-    else -> "未缓存"
+    else -> stringResource(R.string.file_detail_status_not_cached)
 }
 
 private fun fileExtensionLabel(name: String): String? = name.substringAfterLast('.', "")

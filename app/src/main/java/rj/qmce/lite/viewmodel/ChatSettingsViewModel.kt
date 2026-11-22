@@ -4,6 +4,7 @@ import androidx.lifecycle.ViewModel
 import com.tencent.qqnt.kernel.nativeinterface.RecentContactInfo
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
+import rj.qmce.lite.R
 import rj.qmce.lite.data.chat.ChatSettingsRepository
 
 data class ChatSettingsState(
@@ -15,6 +16,7 @@ data class ChatSettingsState(
     val muted: Boolean = false,
     val busy: Boolean = false,
     val error: String? = null,
+    val errorRes: Int? = null,
 )
 
 class ChatSettingsViewModel : ViewModel() {
@@ -79,17 +81,25 @@ class ChatSettingsViewModel : ViewModel() {
         apply: ChatSettingsState.(Boolean) -> ChatSettingsState,
     ) {
         val before = _state.value
-        _state.value = before.copy(busy = true, error = null)
+        _state.value = before.copy(busy = true, error = null, errorRes = null)
         val requested = request { success, message ->
             val latest = _state.value
             _state.value = if (success) {
-                latest.copy(busy = false, error = null).apply(!target)
+                latest.copy(busy = false, error = null, errorRes = null).apply(!target)
             } else {
-                latest.copy(busy = false, error = message?.takeIf { it.isNotBlank() } ?: "设置失败")
+                latest.copy(
+                    busy = false,
+                    error = message?.takeIf { it.isNotBlank() },
+                    errorRes = if (message.isNullOrBlank()) R.string.chat_settings_failed else null,
+                )
             }
         }
         if (!requested) {
-            _state.value = _state.value.copy(busy = false, error = "设置服务不可用")
+            _state.value = _state.value.copy(
+                busy = false,
+                error = null,
+                errorRes = R.string.chat_settings_service_unavailable,
+            )
         }
     }
 }

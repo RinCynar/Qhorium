@@ -32,8 +32,10 @@ import androidx.compose.material.icons.automirrored.filled.Undo
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.core.content.FileProvider
+import rj.qmce.lite.R
 import androidx.wear.compose.foundation.lazy.TransformingLazyColumn
 import androidx.wear.compose.foundation.lazy.rememberTransformingLazyColumnState
 import androidx.wear.compose.material3.Button
@@ -58,6 +60,7 @@ data class MessageAction(
     val enabled: Boolean = true,
     val destructive: Boolean = false,
     val icon: ImageVector? = null,
+    val labelRes: Int = 0,
 )
 
 data class MessageActionContext(
@@ -73,29 +76,29 @@ object MessageActionResolver {
         val contents = message.contents
 
         if (message.msgId > 0L) {
-            add(MessageAction("quote", "引用", icon = Icons.Default.FormatQuote))
-            add(MessageAction("reply", "回复", icon = Icons.AutoMirrored.Filled.Reply))
+            add(MessageAction("quote", "Quote", icon = Icons.Default.FormatQuote, labelRes = R.string.chat_action_quote))
+            add(MessageAction("reply", "Reply", icon = Icons.AutoMirrored.Filled.Reply, labelRes = R.string.chat_action_reply))
         }
 
         val mediaFile = message.firstLocalMediaFile()
         if (mediaFile != null) {
-            add(MessageAction("save_media", "保存", icon = Icons.Default.Save))
-            add(MessageAction("save_sticker", "存为表情", icon = Icons.Default.Favorite))
-            add(MessageAction("share_media", "分享", icon = Icons.Default.Share))
+            add(MessageAction("save_media", "Save", icon = Icons.Default.Save, labelRes = R.string.chat_action_save_media))
+            add(MessageAction("save_sticker", "Save as Sticker", icon = Icons.Default.Favorite, labelRes = R.string.chat_action_save_sticker))
+            add(MessageAction("share_media", "Share", icon = Icons.Default.Share, labelRes = R.string.chat_action_share_media))
         }
 
         val copyable = contents.copyableText()
         if (copyable.isNotBlank()) {
-            add(MessageAction("repeat", "复读 +1", icon = Icons.Default.Repeat))
-            add(MessageAction("copy", "复制全文", icon = Icons.Default.ContentCopy))
+            add(MessageAction("repeat", "+1", icon = Icons.Default.Repeat, labelRes = R.string.chat_action_repeat))
+            add(MessageAction("copy", "Copy All", icon = Icons.Default.ContentCopy, labelRes = R.string.chat_action_copy))
             if (copyable.length > 8) {
-                add(MessageAction("read_text", "分段选择", icon = Icons.Default.TextFields))
+                add(MessageAction("read_text", "Segmented Select", icon = Icons.Default.TextFields, labelRes = R.string.chat_action_read_text))
             }
-            add(MessageAction("share_text", "系统分享", icon = Icons.Default.Share))
+            add(MessageAction("share_text", "System Share", icon = Icons.Default.Share, labelRes = R.string.chat_action_share_text))
         }
 
         if (message.isSelf && copyable.isNotBlank()) {
-            add(MessageAction("edit", "编辑"))
+            add(MessageAction("edit", "Edit", labelRes = R.string.chat_action_edit))
         }
 
         val hasForwardableContent = copyable.isNotBlank() ||
@@ -104,18 +107,18 @@ object MessageActionResolver {
                             it is ChatDetailViewModel.MessageContent.Video
                 }
         if (hasForwardableContent) {
-            add(MessageAction("forward", "单条转发"))
+            add(MessageAction("forward", "Forward", labelRes = R.string.chat_action_forward))
         }
-        add(MessageAction("multi_select", "多选", icon = Icons.AutoMirrored.Filled.FormatListBulleted))
+        add(MessageAction("multi_select", "Select Multiple", icon = Icons.AutoMirrored.Filled.FormatListBulleted, labelRes = R.string.chat_action_multi_select))
 
         val hasMedia = contents.any {
             it is ChatDetailViewModel.MessageContent.Image ||
                     it is ChatDetailViewModel.MessageContent.Video
         }
-        if (hasMedia) add(MessageAction("view_media", "查看媒体"))
+        if (hasMedia) add(MessageAction("view_media", "View Media", labelRes = R.string.chat_action_view_media))
 
         if (contents.any { it is ChatDetailViewModel.MessageContent.Forward }) {
-            add(MessageAction("forward_detail", "查看聊天记录"))
+            add(MessageAction("forward_detail", "View History", labelRes = R.string.chat_action_forward_detail))
         }
 
         contents.filterIsInstance<ChatDetailViewModel.MessageContent.Voice>()
@@ -123,15 +126,15 @@ object MessageActionResolver {
             ?.let { voice ->
                 val ptt = voice.media.pttElement
                 if (voice.transcript.isNullOrBlank() && ptt?.canConvert2Text == true) {
-                    add(MessageAction("translate_text", "转文字", icon = Icons.Default.TextFields))
+                    add(MessageAction("translate_text", "To Text", icon = Icons.Default.TextFields, labelRes = R.string.chat_action_translate_text))
                 }
             }
 
         if (message.isSelf && message.status == 2) {
-            add(MessageAction("recall", "撤回", destructive = true, icon = Icons.AutoMirrored.Filled.Undo))
+            add(MessageAction("recall", "Recall", destructive = true, icon = Icons.AutoMirrored.Filled.Undo, labelRes = R.string.chat_action_recall))
         }
 
-        add(MessageAction("delete", "删除", destructive = true, icon = Icons.Default.Delete))
+        add(MessageAction("delete", "Delete", destructive = true, icon = Icons.Default.Delete, labelRes = R.string.chat_action_delete))
     }
 
     fun copyableText(message: ChatDetailViewModel.UiMsg): String = message.contents.copyableText()
@@ -184,7 +187,7 @@ fun MessageActionsScreen(
         ) {
             item(key = "message-actions-header") {
                 QmceListHeader(
-                    text = "消息操作",
+                    text = stringResource(R.string.chat_action_title),
                     modifier = Modifier.transformedHeight(this, transformationSpec),
                     transformation = SurfaceTransformation(transformationSpec),
                 )
@@ -215,7 +218,7 @@ fun MessageActionsScreen(
                                 { Icon(actionIcon, contentDescription = null) }
                             },
                         ) {
-                            Text(action.label)
+                            Text(if (action.labelRes != 0) stringResource(action.labelRes) else action.label)
                         }
                     }
                 }
@@ -234,8 +237,8 @@ private fun MessageAction.officialElementId(): String? = when (id) {
 fun copyMessageText(context: Context, text: String) {
     if (text.isBlank()) return
     val clipboard = context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
-    clipboard.setPrimaryClip(ClipData.newPlainText("QQ 消息", text))
-    Toast.makeText(context, "已复制", Toast.LENGTH_SHORT).show()
+    clipboard.setPrimaryClip(ClipData.newPlainText(context.getString(R.string.chat_action_clip_label), text))
+    Toast.makeText(context, context.getString(R.string.common_copied), Toast.LENGTH_SHORT).show()
 }
 
 fun shareMessageText(context: Context, text: String) {
@@ -246,11 +249,11 @@ fun shareMessageText(context: Context, text: String) {
                 Intent(Intent.ACTION_SEND)
                     .setType("text/plain")
                     .putExtra(Intent.EXTRA_TEXT, text),
-                "分享消息",
+                context.getString(R.string.chat_action_share_message),
             ).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
         )
     }.onFailure {
-        Toast.makeText(context, "没有可用的分享应用", Toast.LENGTH_SHORT).show()
+        Toast.makeText(context, context.getString(R.string.chat_action_no_share_app), Toast.LENGTH_SHORT).show()
     }
 }
 
@@ -289,7 +292,7 @@ fun MessageTextReaderScreen(
                         onClick = { copyMessageText(context, text) },
                         modifier = Modifier.fillMaxWidth()
                     ) {
-                        Text("复制全部")
+                        Text(stringResource(R.string.chat_action_copy_all))
                     }
                     Button(
                         onClick = onDismiss,
@@ -297,7 +300,7 @@ fun MessageTextReaderScreen(
                             .fillMaxWidth()
                             .padding(top = 4.dp)
                     ) {
-                        Text("返回")
+                        Text(stringResource(R.string.common_back))
                     }
                 }
             }
@@ -336,12 +339,12 @@ fun shareLocalMedia(context: Context, file: File) {
                             .setType(contentTypeFor(sharedFile))
                             .putExtra(Intent.EXTRA_STREAM, uri)
                             .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION),
-                        "分享媒体",
+                        context.getString(R.string.chat_action_share_media_title),
                     ).addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION),
                 )
             }
         }.onFailure {
-            postOnMain { Toast.makeText(context, "无法分享此文件", Toast.LENGTH_SHORT).show() }
+            postOnMain { Toast.makeText(context, context.getString(R.string.chat_action_share_failed), Toast.LENGTH_SHORT).show() }
         }
     }.start()
 }
@@ -366,7 +369,7 @@ fun shareMessageBatch(context: Context, text: String, files: List<File>) {
         postOnMain {
             if (sharedUris.isEmpty()) {
                 if (text.isNotBlank()) shareMessageText(context, text)
-                else Toast.makeText(context, "没有可分享的已缓存媒体", Toast.LENGTH_SHORT).show()
+                else Toast.makeText(context, context.getString(R.string.chat_action_no_cached_media), Toast.LENGTH_SHORT).show()
                 return@postOnMain
             }
             runCatching {
@@ -377,14 +380,14 @@ fun shareMessageBatch(context: Context, text: String, files: List<File>) {
                             .putParcelableArrayListExtra(Intent.EXTRA_STREAM, ArrayList(sharedUris))
                             .putExtra(Intent.EXTRA_TEXT, text.takeIf(String::isNotBlank))
                             .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION),
-                        "分享消息",
+                        context.getString(R.string.chat_action_share_message),
                     ).addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION),
                 )
             }.onFailure {
-                Toast.makeText(context, "没有可用的分享应用", Toast.LENGTH_SHORT).show()
+                Toast.makeText(context, context.getString(R.string.chat_action_no_share_app), Toast.LENGTH_SHORT).show()
             }
             if (sharedUris.size != sourceFiles.size) {
-                Toast.makeText(context, "部分媒体尚未缓存，已跳过", Toast.LENGTH_SHORT).show()
+                Toast.makeText(context, context.getString(R.string.chat_action_media_skipped), Toast.LENGTH_SHORT).show()
             }
         }
     }.start()
@@ -408,7 +411,7 @@ fun openLocalFile(context: Context, file: File) {
                 )
             }
         }.onFailure {
-            postOnMain { Toast.makeText(context, "无法打开此文件", Toast.LENGTH_SHORT).show() }
+            postOnMain { Toast.makeText(context, context.getString(R.string.chat_action_open_failed), Toast.LENGTH_SHORT).show() }
         }
     }.start()
 }

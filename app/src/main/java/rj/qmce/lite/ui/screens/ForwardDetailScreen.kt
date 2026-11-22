@@ -13,9 +13,11 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import rj.qmce.lite.R
 import androidx.wear.compose.foundation.lazy.TransformingLazyColumn
 import androidx.wear.compose.foundation.lazy.itemsIndexed
 import androidx.wear.compose.foundation.lazy.rememberTransformingLazyColumnState
@@ -47,8 +49,9 @@ internal fun ForwardDetailScreen(
     val listState = rememberTransformingLazyColumnState()
     val transformationSpec = rememberTransformationSpec()
     val coroutineScope = rememberCoroutineScope()
+    val defaultTitle = stringResource(R.string.forward_detail_title_default)
     val title = when (state) {
-        ChatDetailViewModel.ForwardDetailState.Idle -> "聊天记录"
+        ChatDetailViewModel.ForwardDetailState.Idle -> defaultTitle
         is ChatDetailViewModel.ForwardDetailState.Loading -> state.title
         is ChatDetailViewModel.ForwardDetailState.Ready -> state.title
         is ChatDetailViewModel.ForwardDetailState.Error -> state.title
@@ -96,7 +99,7 @@ internal fun ForwardDetailScreen(
                 ) {
                     Text(title, style = MaterialTheme.typography.titleSmall)
                     Text(
-                        text = state.message,
+                        text = state.messageRes?.let { stringResource(it) } ?: state.message,
                         modifier = Modifier.padding(top = 8.dp),
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                         style = MaterialTheme.typography.bodySmall,
@@ -110,7 +113,7 @@ internal fun ForwardDetailScreen(
                             contentColor = MaterialTheme.colorScheme.onPrimaryContainer,
                         ),
                     ) {
-                        Text("关闭")
+                        Text(stringResource(R.string.common_close))
                     }
                 }
             }

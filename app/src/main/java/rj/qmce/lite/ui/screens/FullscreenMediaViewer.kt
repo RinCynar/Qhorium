@@ -28,7 +28,9 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
+import rj.qmce.lite.R
 import androidx.wear.compose.foundation.lazy.TransformingLazyColumn
 import androidx.wear.compose.foundation.lazy.rememberTransformingLazyColumnState
 import androidx.wear.compose.foundation.pager.HorizontalPager
@@ -53,9 +55,10 @@ fun FullscreenMediaViewer(
     onDismiss: () -> Unit,
     onSave: (() -> Unit)? = null,
     onShare: (() -> Unit)? = null,
-    saveLabel: String = "保存",
+    saveLabel: String? = null,
 ) {
     BackHandler(onBack = onDismiss)
+    val effectiveSaveLabel = saveLabel ?: stringResource(R.string.common_save)
     val hasActions = onSave != null || onShare != null
     if (!hasActions) {
         MediaViewerPage(media = media, onDismiss = onDismiss)
@@ -88,8 +91,8 @@ fun FullscreenMediaViewer(
             )
         } else {
             MediaActionsPage(
-                title = media.description.ifBlank { "媒体" },
-                saveLabel = saveLabel,
+                title = media.description.ifBlank { stringResource(R.string.media_default_title) },
+                saveLabel = effectiveSaveLabel,
                 showSave = onSave != null,
                 showShare = onShare != null,
                 canSave = onSave != null && media.model != null,
@@ -274,7 +277,7 @@ private fun MediaActionsPage(
                         transformation = SurfaceTransformation(transformationSpec),
                         colors = ButtonDefaults.filledTonalButtonColors(),
                         icon = { Icon(Icons.Default.Share, contentDescription = null) },
-                    ) { Text("分享") }
+                    ) { Text(stringResource(R.string.common_share)) }
                 }
             }
         }

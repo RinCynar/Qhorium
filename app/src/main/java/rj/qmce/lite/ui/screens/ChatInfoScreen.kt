@@ -28,11 +28,13 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.viewmodel.compose.viewModel
+import rj.qmce.lite.R
 import androidx.wear.compose.foundation.lazy.TransformingLazyColumn
 import androidx.wear.compose.foundation.lazy.rememberTransformingLazyColumnState
 import androidx.wear.compose.material3.Button
@@ -75,25 +77,30 @@ fun ChatInfoScreen(
     var avatarTarget by remember(peerUid, peerUin, chatType) {
         mutableStateOf<AvatarPreviewTarget?>(null)
     }
-    var saveLabel by remember { mutableStateOf("保存") }
+    val saveInitial = stringResource(R.string.common_save)
+    val savingText = stringResource(R.string.common_saving)
+    val savedText = stringResource(R.string.common_saved)
+    val saveFailedText = stringResource(R.string.common_save_failed)
+    val avatarDescription = stringResource(R.string.chat_info_avatar_desc, peerName)
+    var saveLabel by remember(saveInitial) { mutableStateOf(saveInitial) }
 
     avatarTarget?.let { target ->
         FullscreenMediaViewer(
             media = target.media,
             onDismiss = {
                 avatarTarget = null
-                saveLabel = "保存"
+                saveLabel = saveInitial
             },
             onSave = {
-                if (saveLabel == "正在保存…") return@FullscreenMediaViewer
+                if (saveLabel == savingText) return@FullscreenMediaViewer
                 saveScope.launch {
-                    saveLabel = "正在保存…"
+                    saveLabel = savingText
                     val result = withContext(Dispatchers.IO) {
                         mediaStoreSaver.saveImage(context, target.source)
                     }
                     saveLabel = result.fold(
-                        onSuccess = { "已保存" },
-                        onFailure = { "保存失败" },
+                        onSuccess = { savedText },
+                        onFailure = { saveFailedText },
                     )
                 }
             },
@@ -104,7 +111,7 @@ fun ChatInfoScreen(
 
     val scheme = MaterialTheme.colorScheme
     val isGroup = chatType == 2
-    val displayName = peerName.ifBlank { if (isGroup) "未知群聊" else "未知联系人" }
+    val displayName = peerName.ifBlank { if (isGroup) stringResource(R.string.chat_info_unknown_group) else stringResource(R.string.chat_info_unknown_contact) }
     val groupInfoState by groupInfoVm.state.collectAsState()
     val memberNum = groupInfoState.detail?.memberNum?.takeIf { it > 0 }
 
@@ -148,7 +155,7 @@ fun ChatInfoScreen(
                                     media = ViewerMedia(
                                         key = "avatar:$chatType:$peerUin:$peerUid",
                                         model = model,
-                                        description = "$displayName 的头像",
+                                        description = avatarDescription,
                                     ),
                                     source = source,
                                 )
@@ -164,15 +171,15 @@ fun ChatInfoScreen(
                             overflow = TextOverflow.Ellipsis,
                         )
                         Text(
-                            text = if (isGroup) "群号：${peerUin.takeIf { it > 0L } ?: "未知"}"
-                            else "QQ：${peerUin.takeIf { it > 0L } ?: "未知"}",
+                            text = if (isGroup) stringResource(R.string.chat_info_group_code, peerUin.takeIf { it > 0L }?.toString() ?: stringResource(R.string.chat_info_unknown))
+                            else stringResource(R.string.chat_info_qq_number, peerUin.takeIf { it > 0L }?.toString() ?: stringResource(R.string.chat_info_unknown)),
                             style = MaterialTheme.typography.bodySmall,
                             color = scheme.onSurfaceVariant,
                             textAlign = TextAlign.Center,
                         )
                         if (isGroup && memberNum != null) {
                             Text(
-                                text = "$memberNum 名成员",
+                                text = stringResource(R.string.chat_info_member_count, memberNum),
                                 style = MaterialTheme.typography.bodySmall,
                                 color = scheme.outline,
                                 modifier = Modifier.padding(top = 2.dp),
@@ -183,7 +190,7 @@ fun ChatInfoScreen(
             }
             item(key = "chat-info-actions-header") {
                 QmceListHeader(
-                    text = if (isGroup) "群聊" else "联系人",
+                    text = if (isGroup) stringResource(R.string.chat_info_tag_group) else stringResource(R.string.chat_info_tag_contact),
                     modifier = Modifier.transformedHeight(this, transformationSpec),
                     transformation = SurfaceTransformation(transformationSpec),
                 )
@@ -207,9 +214,9 @@ fun ChatInfoScreen(
                             )
                         },
                         secondaryLabel = {
-                            Text(if (memberNum != null) "$memberNum 名成员" else "查看并搜索群成员")
+                            Text(if (memberNum != null) stringResource(R.string.chat_info_member_count, memberNum) else stringResource(R.string.chat_info_view_search_members))
                         },
-                    ) { Text("群成员") }
+                    ) { Text(stringResource(R.string.chat_info_members_title)) }
                 }
                 item(key = "chat-info-group-info") {
                     Button(
@@ -222,8 +229,8 @@ fun ChatInfoScreen(
                         colors = ButtonDefaults.filledTonalButtonColors(),
                         contentPadding = ButtonDefaults.ButtonWithLargeIconContentPadding,
                         icon = { Icon(Icons.Default.Info, contentDescription = null) },
-                        secondaryLabel = { Text("群号、公告和权限信息") },
-                    ) { Text("群资料") }
+                        secondaryLabel = { Text(stringResource(R.string.chat_info_group_profile_desc)) },
+                    ) { Text(stringResource(R.string.chat_info_group_profile_title)) }
                 }
             }
             item(key = "chat-info-settings") {
@@ -243,8 +250,8 @@ fun ChatInfoScreen(
                             modifier = Modifier.size(ButtonDefaults.LargeIconSize),
                         )
                     },
-                    secondaryLabel = { Text("置顶会话和消息提醒") },
-                ) { Text(if (isGroup) "群聊设置" else "好友设置") }
+                    secondaryLabel = { Text(stringResource(R.string.chat_info_settings_desc)) },
+                ) { Text(if (isGroup) stringResource(R.string.chat_settings_title_group) else stringResource(R.string.chat_settings_title_c2c)) }
             }
         }
     }

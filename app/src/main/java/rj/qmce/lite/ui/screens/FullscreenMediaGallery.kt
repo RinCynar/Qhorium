@@ -2,6 +2,7 @@ package rj.qmce.lite.ui.screens
 
 import android.widget.Toast
 import androidx.activity.compose.BackHandler
+import rj.qmce.lite.R
 import androidx.compose.foundation.background
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.gestures.detectVerticalDragGestures
@@ -83,10 +84,10 @@ fun FullscreenMediaGallery(
                         }
                         result.fold(
                             onSuccess = {
-                                Toast.makeText(context, "已保存到相册", Toast.LENGTH_SHORT).show()
+                                Toast.makeText(context, context.getString(R.string.common_saved_to_album), Toast.LENGTH_SHORT).show()
                             },
                             onFailure = {
-                                Toast.makeText(context, "保存失败", Toast.LENGTH_SHORT).show()
+                                Toast.makeText(context, context.getString(R.string.common_save_failed), Toast.LENGTH_SHORT).show()
                             },
                         )
                     }

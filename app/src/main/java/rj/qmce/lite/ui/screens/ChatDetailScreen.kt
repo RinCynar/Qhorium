@@ -82,6 +82,7 @@ import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.SpanStyle
@@ -145,13 +146,22 @@ import rj.qmce.lite.data.media.MediaStoreSaver
 import rj.qmce.lite.data.reporting.OfficialReportBridge
 import rj.qmce.lite.data.reporting.OfficialReportTargetBox
 import rj.qmce.lite.ui.theme.LocalQmceAdaptive
+import rj.qmce.lite.R
 import rj.qmce.lite.viewmodel.ChatDetailViewModel
+import rj.qmce.lite.viewmodel.ChatDetailStatus
+import rj.qmce.lite.viewmodel.UiText
 import rj.qmce.lite.util.TimeUtils
 import java.io.File
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
 import java.util.concurrent.atomic.AtomicLong
+
+@Composable
+private fun UiText.asString(): String = when (this) {
+    is UiText.DynamicString -> value
+    is UiText.StringResource -> if (args.isEmpty()) stringResource(resId) else stringResource(resId, *args.toTypedArray())
+}
 private val MessageBubbleCornerRadius = 16.dp
 private val MessageBubbleLeadingCornerRadius = 6.dp
 private val MessageBubbleMaxWidth = 186.dp
@@ -257,8 +267,9 @@ fun ChatDetailScreen(
     messageNavigation: MessageNavigationSnapshot = MessageNavigationSnapshot(),
     vm: ChatDetailViewModel = viewModel(),
 ) {
+    vm.setUiContext(LocalContext.current)
     val messages by vm.messages.collectAsState()
-    val statusText by vm.statusText.collectAsState()
+    val statusState by vm.statusState.collectAsState()
     val name by vm.peerName.collectAsState()
     val isLoadingOlder by vm.isLoadingOlder.collectAsState()
     val hasOlderMessages by vm.hasOlderMessages.collectAsState()
@@ -321,7 +332,12 @@ fun ChatDetailScreen(
     val context = LocalContext.current
     val mediaSaveScope = rememberCoroutineScope()
     val mediaStoreSaver = remember { MediaStoreSaver() }
-    var mediaSaveLabel by remember(peerUid, chatType) { mutableStateOf("保存") }
+    val defaultSaveLabel = stringResource(R.string.common_save)
+    val savingLabel = stringResource(R.string.common_saving)
+    val savedLabel = stringResource(R.string.common_saved)
+    val saveFailedLabel = stringResource(R.string.common_save_failed)
+    val savedToStickersLabel = stringResource(R.string.chat_toast_saved_to_stickers)
+    var mediaSaveLabel by remember(peerUid, chatType, defaultSaveLabel) { mutableStateOf(defaultSaveLabel) }
     var pendingCallMode by remember(peerUid, chatType) { mutableStateOf<CallMode?>(null) }
     val startCall: (CallMode) -> Unit = { mode ->
         when (
@@ -362,7 +378,8 @@ fun ChatDetailScreen(
         } else {
             Toast.makeText(
                 context,
-                "需要麦克风${if (mode == CallMode.Video) "和相机" else ""}权限",
+                if (mode == CallMode.Video) context.getString(R.string.chat_call_perm_mic_video)
+                else context.getString(R.string.chat_call_perm_mic_voice),
                 Toast.LENGTH_SHORT
             )
                 .show()
@@ -612,9 +629,10 @@ fun ChatDetailScreen(
             when (page) {
                 0 -> {
                     Column(modifier = Modifier.fillMaxSize()) {
-                        if (statusText.isNotEmpty() && statusText !in transientChatStatuses) {
+                        val currentStatus = statusState
+                        if (currentStatus != null && !currentStatus.isTransient) {
                             Text(
-                                text = statusText,
+                                text = currentStatus.text.asString(),
                                 modifier = Modifier
                                     .fillMaxWidth()
                                     .padding(horizontal = 16.dp, vertical = 2.dp),
@@ -641,7 +659,7 @@ fun ChatDetailScreen(
                                             modifier = Modifier.fillMaxWidth(),
                                             enabled = selectedMsgIds.isNotEmpty(),
                                         ) {
-                                            Text("操作 (${selectedMsgIds.size})")
+                                            Text(stringResource(R.string.chat_multi_actions_title, selectedMsgIds.size))
                                         }
                                     } else {
                                         EdgeButton(
@@ -650,7 +668,7 @@ fun ChatDetailScreen(
                                         ) {
                                             Icon(
                                                 imageVector = Icons.Default.Keyboard,
-                                                contentDescription = "输入",
+                                                contentDescription = stringResource(R.string.chat_cd_input),
                                             )
                                         }
                                     }
@@ -757,7 +775,7 @@ fun ChatDetailScreen(
                                                     ) {
                                                         Icon(
                                                             imageVector = Icons.Default.Check,
-                                                            contentDescription = "已选择",
+                                                            contentDescription = stringResource(R.string.chat_cd_selected),
                                                             tint = MaterialTheme.colorScheme.onPrimary,
                                                             modifier = Modifier.size(13.dp),
                                                         )
@@ -810,12 +828,12 @@ fun ChatDetailScreen(
                                     } else if (showScrollToBottom) {
                                         Icon(
                                             Icons.Default.ArrowDownward,
-                                            contentDescription = "回到底部",
+                                            contentDescription = stringResource(R.string.chat_cd_scroll_to_bottom),
                                         )
                                     } else {
                                         Icon(
                                             Icons.Default.ArrowUpward,
-                                            contentDescription = "跳转新消息",
+                                            contentDescription = stringResource(R.string.chat_cd_jump_new_messages),
                                         )
                                     }
                                 }
@@ -870,7 +888,7 @@ fun ChatDetailScreen(
                     showMultiSelectActions = false
                     val text = vm.batchCopySelected()
                     if (text.isNotBlank()) copyMessageText(context, text)
-                    else Toast.makeText(context, "没有可复制的文字", Toast.LENGTH_SHORT).show()
+                    else Toast.makeText(context, R.string.chat_toast_no_copyable_text, Toast.LENGTH_SHORT).show()
                 },
                 onForward = {
                     showMultiSelectActions = false
@@ -884,7 +902,7 @@ fun ChatDetailScreen(
                     if (text.isNotBlank() || mediaFiles.isNotEmpty()) {
                         shareMessageBatch(context, text, mediaFiles)
                     } else {
-                        Toast.makeText(context, "没有可分享的内容", Toast.LENGTH_SHORT).show()
+                        Toast.makeText(context, R.string.chat_toast_no_shareable_content, Toast.LENGTH_SHORT).show()
                     }
                 },
                 onDelete = {
@@ -914,13 +932,13 @@ fun ChatDetailScreen(
                 media = media.copy(model = resolvedModel),
                 onDismiss = {
                     viewerMedia = null
-                    mediaSaveLabel = "保存"
+                    mediaSaveLabel = defaultSaveLabel
                 },
                 onSave = resolvedModel?.let { model ->
                     {
-                        if (mediaSaveLabel == "正在保存…") return@let
+                        if (mediaSaveLabel == savingLabel) return@let
                         mediaSaveScope.launch {
-                            mediaSaveLabel = "正在保存…"
+                            mediaSaveLabel = savingLabel
                             val source = when (model) {
                                 is File -> model.absolutePath
                                 is String -> model
@@ -930,8 +948,8 @@ fun ChatDetailScreen(
                                 mediaStoreSaver.saveImage(context, source)
                             }
                             mediaSaveLabel = result.fold(
-                                onSuccess = { "已保存" },
-                                onFailure = { "保存失败" },
+                                onSuccess = { savedLabel },
+                                onFailure = { saveFailedLabel },
                             )
                         }
                     }
@@ -946,7 +964,7 @@ fun ChatDetailScreen(
                         if (file == null) {
                             Toast.makeText(
                                 context,
-                                "图片尚未缓存",
+                                R.string.chat_toast_image_not_cached,
                                 Toast.LENGTH_SHORT,
                             ).show()
                         } else {
@@ -1052,7 +1070,7 @@ fun ChatDetailScreen(
 
                         "translate_text" -> {
                             if (!vm.translateVoiceToText(message)) {
-                                Toast.makeText(context, "语音转文字暂不可用", Toast.LENGTH_SHORT).show()
+                                Toast.makeText(context, R.string.chat_toast_voice_to_text_unavailable, Toast.LENGTH_SHORT).show()
                             }
                         }
 
@@ -1062,8 +1080,8 @@ fun ChatDetailScreen(
                         )
 
                         "view_media" -> message.firstLocalMediaFile()?.let { file ->
-                            viewerMedia = ViewerMedia("${message.stableKey}:action", file, "图片")
-                        } ?: Toast.makeText(context, "图片尚未缓存", Toast.LENGTH_SHORT).show()
+                            viewerMedia = ViewerMedia("${message.stableKey}:action", file, context.getString(R.string.chat_input_menu_image))
+                        } ?: Toast.makeText(context, R.string.chat_toast_image_not_cached, Toast.LENGTH_SHORT).show()
 
                         "share_media" -> message.firstLocalMediaFile()?.let { file ->
                             shareLocalMedia(context, file)
@@ -1081,13 +1099,13 @@ fun ChatDetailScreen(
                                 Toast.makeText(
                                     context,
                                     result.fold(
-                                        onSuccess = { "已保存" },
-                                        onFailure = { "保存失败" },
+                                        onSuccess = { savedLabel },
+                                        onFailure = { saveFailedLabel },
                                     ),
                                     Toast.LENGTH_SHORT,
                                 ).show()
                             }
-                        } ?: Toast.makeText(context, "媒体尚未缓存", Toast.LENGTH_SHORT).show()
+                        } ?: Toast.makeText(context, R.string.chat_toast_media_not_cached, Toast.LENGTH_SHORT).show()
 
                         "save_sticker" -> message.firstLocalMediaFile()?.let { file ->
                             mediaSaveScope.launch {
@@ -1097,13 +1115,13 @@ fun ChatDetailScreen(
                                 Toast.makeText(
                                     context,
                                     result.fold(
-                                        onSuccess = { "已存入表情相册" },
-                                        onFailure = { "保存失败" },
+                                        onSuccess = { savedToStickersLabel },
+                                        onFailure = { saveFailedLabel },
                                     ),
                                     Toast.LENGTH_SHORT,
                                 ).show()
                             }
-                        } ?: Toast.makeText(context, "表情尚未缓存", Toast.LENGTH_SHORT).show()
+                        } ?: Toast.makeText(context, R.string.chat_toast_sticker_not_cached, Toast.LENGTH_SHORT).show()
 
                         "forward_detail" -> message.contents
                             .filterIsInstance<ChatDetailViewModel.MessageContent.Forward>()
@@ -1141,7 +1159,6 @@ fun ChatDetailScreen(
     }
 }
 
-private val transientChatStatuses = setOf("正在等待消息服务...", "加载中...")
 
 private val TimeDividerWindowMillis = 5 * 60 * 1000L // 5 分钟
 
@@ -1193,7 +1210,7 @@ private fun CallPage(
         ) {
             item(key = "call-title") {
                 Text(
-                    "发起通话",
+                    stringResource(R.string.chat_call_initiate),
                     color = MaterialTheme.colorScheme.onSurface,
                     style = MaterialTheme.typography.titleSmall,
                     fontWeight = FontWeight.SemiBold,
@@ -1231,7 +1248,7 @@ private fun CallPage(
                 ) {
                     Icon(Icons.Default.Call, contentDescription = null)
                     Spacer(Modifier.width(6.dp))
-                    Text("语音通话")
+                    Text(stringResource(R.string.chat_call_voice))
                 }
             }
             item(key = "call-video") {
@@ -1247,7 +1264,7 @@ private fun CallPage(
                 ) {
                     Icon(Icons.Default.Videocam, contentDescription = null)
                     Spacer(Modifier.width(6.dp))
-                    Text("视频通话")
+                    Text(stringResource(R.string.chat_call_video))
                 }
             }
         }
@@ -1282,7 +1299,7 @@ private fun MultiSelectActionsScreen(
                     contentDescription = null,
                 )
                 Spacer(Modifier.width(6.dp))
-                Text("转发 ($selectedCount)")
+                Text(stringResource(R.string.chat_multi_forward_count, selectedCount))
             }
         },
     ) { contentPadding ->
@@ -1293,7 +1310,7 @@ private fun MultiSelectActionsScreen(
         ) {
             item(key = "ms-title") {
                 Text(
-                    "已选 $selectedCount 条",
+                    stringResource(R.string.chat_multi_selected_count, selectedCount),
                     style = MaterialTheme.typography.titleSmall,
                     textAlign = TextAlign.Center,
                     modifier = Modifier
@@ -1316,7 +1333,7 @@ private fun MultiSelectActionsScreen(
                 ) {
                     Icon(Icons.Default.ContentCopy, contentDescription = null)
                     Spacer(Modifier.width(6.dp))
-                    Text("复制")
+                    Text(stringResource(R.string.common_copy))
                 }
             }
             item(key = "ms-share") {
@@ -1333,7 +1350,7 @@ private fun MultiSelectActionsScreen(
                 ) {
                     Icon(Icons.Default.Share, contentDescription = null)
                     Spacer(Modifier.width(6.dp))
-                    Text("系统分享")
+                    Text(stringResource(R.string.chat_action_share_text))
                 }
             }
             item(key = "ms-delete") {
@@ -1350,7 +1367,7 @@ private fun MultiSelectActionsScreen(
                 ) {
                     Icon(Icons.Default.Delete, contentDescription = null)
                     Spacer(Modifier.width(6.dp))
-                    Text("删除")
+                    Text(stringResource(R.string.common_delete))
                 }
             }
             item(key = "ms-exit") {
@@ -1367,7 +1384,7 @@ private fun MultiSelectActionsScreen(
                 ) {
                     Icon(Icons.Default.Close, contentDescription = null)
                     Spacer(Modifier.width(6.dp))
-                    Text("退出多选")
+                    Text(stringResource(R.string.chat_multi_exit))
                 }
             }
         }
@@ -1438,7 +1455,7 @@ internal fun MessageBubble(
         } else if (message.isSelf && message.status >= 3) {
             Icon(
                 imageVector = Icons.Default.ErrorOutline,
-                contentDescription = "发送失败",
+                contentDescription = stringResource(R.string.chat_msg_status_failed),
                 tint = MaterialTheme.colorScheme.error,
                 modifier = Modifier
                     .padding(end = 4.dp, bottom = 4.dp)
@@ -1675,6 +1692,7 @@ private fun MessageContentItem(
     onToggleVoice: (ChatDetailViewModel.MessageContent.Voice) -> Unit,
     onRequestCall: ((CallMode) -> Unit)?,
 ) {
+    val imageDescription = stringResource(R.string.chat_input_menu_image)
     when (content) {
         is ChatDetailViewModel.MessageContent.Text -> {
             RichMessageText(content.value, onLongClick)
@@ -1688,7 +1706,7 @@ private fun MessageContentItem(
                     ViewerMedia(
                         key = "${message.stableKey}:$contentIndex",
                         model = file,
-                        description = "图片",
+                        description = imageDescription,
                     ),
                 )
             },
@@ -1741,9 +1759,9 @@ private fun MessageContentItem(
             title = content.title,
             description = listOfNotNull(
                 content.description.takeIf { it.isNotBlank() },
-                content.groupCode?.let { "群号 $it" },
+                content.groupCode?.let { stringResource(R.string.chat_struct_group_id, it) },
             ).joinToString("\n"),
-            tag = "群邀请",
+            tag = stringResource(R.string.chat_struct_group_invite),
             previewUrl = null,
             actionUrl = null,
         )
@@ -1773,7 +1791,7 @@ private fun MessageContentItem(
             onRequestCall
         )
 
-        is ChatDetailViewModel.MessageContent.Unsupported -> MessageFallback("不支持的消息类型")
+        is ChatDetailViewModel.MessageContent.Unsupported -> MessageFallback(stringResource(R.string.chat_struct_unsupported))
     }
 }
 
@@ -1823,7 +1841,7 @@ private fun LocalMessageImage(
                 if (localFile != null) {
                     AsyncImage(
                         model = AvatarUtils.buildFeedImageRequest(context, localFile),
-                        contentDescription = "图片",
+                        contentDescription = stringResource(R.string.chat_input_menu_image),
                         modifier = Modifier.fillMaxSize(),
                         contentScale = ContentScale.Fit,
                     )
@@ -1834,7 +1852,7 @@ private fun LocalMessageImage(
                             strokeWidth = 2.dp,
                         )
                         content.loadError != null -> Text(
-                            "图片加载失败",
+                            stringResource(R.string.chat_image_load_failed),
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                             style = MaterialTheme.typography.bodySmall,
                         )
@@ -2092,7 +2110,7 @@ private fun CallRecordMessageContent(
         Row(verticalAlignment = Alignment.CenterVertically) {
             Icon(
                 imageVector = if (isVideo) Icons.Default.Videocam else Icons.Default.Call,
-                contentDescription = if (isVideo) "视频通话" else "语音通话",
+                contentDescription = if (isVideo) stringResource(R.string.chat_call_video) else stringResource(R.string.chat_call_voice),
                 modifier = Modifier.size(20.dp),
             )
             Spacer(Modifier.width(7.dp))
@@ -2106,9 +2124,9 @@ private fun CallRecordMessageContent(
                 )
                 Text(
                     text = when {
-                        onRequestCall != null -> "点击回拨"
-                        content.hasRead -> "通话记录"
-                        else -> "未读通话记录"
+                        onRequestCall != null -> stringResource(R.string.chat_call_tap_to_callback)
+                        content.hasRead -> stringResource(R.string.chat_call_history)
+                        else -> stringResource(R.string.chat_call_history_unread)
                     },
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     style = MaterialTheme.typography.bodySmall,
@@ -2144,12 +2162,12 @@ private fun CallRecordConfirmationScreen(
                 modifier = Modifier.size(28.dp),
             )
             Text(
-                text = if (mode == CallMode.Video) "发起视频通话？" else "发起语音通话？",
+                text = if (mode == CallMode.Video) stringResource(R.string.chat_call_dialog_title_video) else stringResource(R.string.chat_call_dialog_title_voice),
                 style = MaterialTheme.typography.titleSmall,
                 textAlign = TextAlign.Center,
             )
             Text(
-                text = "将使用 Qhorium 的通话服务",
+                text = stringResource(R.string.chat_call_dialog_desc),
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 style = MaterialTheme.typography.bodySmall,
                 textAlign = TextAlign.Center,
@@ -2159,10 +2177,10 @@ private fun CallRecordConfirmationScreen(
                     .fillMaxWidth()
                     .padding(top = 6.dp)
             ) {
-                Text("继续")
+                Text(stringResource(R.string.common_continue))
             }
             Button(onClick = onDismiss, modifier = Modifier.fillMaxWidth()) {
-                Text("取消")
+                Text(stringResource(R.string.common_cancel))
             }
         }
     }
@@ -2229,7 +2247,7 @@ private fun ReplyMessageContent(
             maxLines = 1,
         )
         Text(
-            text = if (content.expired) "原消息已失效" else content.summary,
+            text = if (content.expired) stringResource(R.string.chat_file_expired) else content.summary,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
             style = MaterialTheme.typography.bodySmall,
             maxLines = 2,
@@ -2285,8 +2303,8 @@ private fun FileMessageContent(
                 )
                 Text(
                     text = when {
-                        localFile != null -> "已缓存"
-                        else -> "点击查看"
+                        localFile != null -> stringResource(R.string.chat_file_cached)
+                        else -> stringResource(R.string.chat_file_tap_to_view)
                     },
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     style = MaterialTheme.typography.bodySmall,
@@ -2308,7 +2326,7 @@ private fun VoiceMessageContent(
     val durationSeconds = content.media.durationSeconds
     val positionSeconds = (playbackState?.positionMillis ?: 0) / 1_000
     val status = when (phase) {
-        PttPlaybackPhase.Preparing -> "正在准备..."
+        PttPlaybackPhase.Preparing -> stringResource(R.string.chat_voice_preparing)
         PttPlaybackPhase.Playing -> "${formatMediaDuration(positionSeconds)} / ${
             formatMediaDuration(
                 durationSeconds
@@ -2321,16 +2339,16 @@ private fun VoiceMessageContent(
             )
         }"
 
-        PttPlaybackPhase.Failed -> playbackState?.error ?: "无法播放此语音"
+        PttPlaybackPhase.Failed -> playbackState?.error ?: stringResource(R.string.chat_voice_play_failed)
         PttPlaybackPhase.Idle -> playbackState?.error
-            ?: content.progress?.let { "传输中 $it%" }
-            ?: "点击播放"
+            ?: content.progress?.let { stringResource(R.string.chat_voice_progress, it) }
+            ?: stringResource(R.string.chat_voice_tap_to_play)
     }
     val translationLabel = when (translationState?.phase) {
-        PttTranslationPhase.Loading -> "正在转换文字..."
-        PttTranslationPhase.Failed -> translationState.error ?: "转文字失败，可从菜单重试"
+        PttTranslationPhase.Loading -> stringResource(R.string.chat_voice_transcribing)
+        PttTranslationPhase.Failed -> translationState.error ?: stringResource(R.string.chat_voice_transcribe_failed)
         PttTranslationPhase.Success -> if (content.transcript.isNullOrBlank()) {
-            "转换完成，等待消息更新..."
+            stringResource(R.string.chat_voice_transcribe_done_waiting)
         } else {
             null
         }
@@ -2355,7 +2373,7 @@ private fun VoiceMessageContent(
             ) {
                 Icon(
                     imageVector = if (phase == PttPlaybackPhase.Playing) Icons.Default.Pause else Icons.Default.PlayArrow,
-                    contentDescription = if (phase == PttPlaybackPhase.Playing) "暂停" else "播放",
+                    contentDescription = if (phase == PttPlaybackPhase.Playing) stringResource(R.string.common_pause) else stringResource(R.string.common_play),
                 )
             }
             Spacer(Modifier.width(8.dp))
@@ -2391,7 +2409,7 @@ private fun VoiceMessageContent(
             }
             Icon(
                 Icons.AutoMirrored.Filled.VolumeUp,
-                contentDescription = "语音",
+                contentDescription = stringResource(R.string.chat_msg_voice_cd),
                 tint = MaterialTheme.colorScheme.primary,
                 modifier = Modifier.size(19.dp),
             )
@@ -2413,6 +2431,7 @@ private fun VideoMessageContent(
     onOpenVideo: (VideoPlayback) -> Unit,
 ) {
     val context = LocalContext.current
+    val videoTitle = stringResource(R.string.chat_msg_video_title)
     val localFile = remember(content.filePath) {
         LocalMediaResolver.resolveFile(content.filePath)
     }
@@ -2429,7 +2448,7 @@ private fun VideoMessageContent(
             onOpenVideo(
                 VideoPlayback(
                     file = localFile,
-                    title = "视频",
+                    title = videoTitle,
                     messageKey = message.stableKey,
                     elementId = content.elementId,
                 ),
@@ -2452,14 +2471,14 @@ private fun VideoMessageContent(
             if (thumbnail != null) {
                 AsyncImage(
                     model = AvatarUtils.buildFeedImageRequest(context, thumbnail),
-                    contentDescription = "视频封面",
+                    contentDescription = stringResource(R.string.chat_msg_video_cover_cd),
                     modifier = Modifier.fillMaxSize(),
                     contentScale = ContentScale.Fit,
                 )
             }
             Icon(
                 Icons.Default.PlayArrow,
-                contentDescription = "播放视频",
+                contentDescription = stringResource(R.string.chat_msg_video_play_cd),
                 tint = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.72f),
                 modifier = Modifier.size(26.dp),
             )
@@ -2469,8 +2488,8 @@ private fun VideoMessageContent(
                     content.progress?.let { add("$it%") }
                     when {
                         localFile != null -> Unit
-                        content.loadError != null -> add("失败")
-                        else -> add("缓存中")
+                        content.loadError != null -> add(stringResource(R.string.common_failed))
+                        else -> add(stringResource(R.string.chat_msg_caching))
                     }
                 }.joinToString(" · "),
                 modifier = Modifier
@@ -2537,7 +2556,7 @@ private fun StructuredCardContent(
                 Spacer(Modifier.height(7.dp))
                 AsyncImage(
                     model = AvatarUtils.buildFeedImageRequest(context, url),
-                    contentDescription = "卡片预览",
+                    contentDescription = stringResource(R.string.chat_msg_card_preview_cd),
                     modifier = Modifier
                         .fillMaxWidth()
                         .height(88.dp)
@@ -2705,7 +2724,7 @@ private fun InlineKeyboardMessageContent(
     onClick: (ChatDetailViewModel.MessageContent.InlineKeyboard, ChatDetailViewModel.MessageContent.InlineKeyboardButton) -> Unit,
 ) {
     if (content.rows.isEmpty()) {
-        MessageFallback("[机器人消息]")
+        MessageFallback(stringResource(R.string.chat_msg_bot_msg))
         return
     }
     Column(
@@ -2716,7 +2735,7 @@ private fun InlineKeyboardMessageContent(
         verticalArrangement = Arrangement.spacedBy(5.dp),
     ) {
         Text(
-            "机器人操作",
+            stringResource(R.string.chat_bot_action_title),
             color = MaterialTheme.colorScheme.primary,
             style = MaterialTheme.typography.titleSmall,
             fontWeight = FontWeight.SemiBold
@@ -2771,7 +2790,7 @@ private fun MessageCard(
     Card(
         onClick = onClick,
         onLongClick = onLongClick,
-        onLongClickLabel = "消息操作",
+        onLongClickLabel = stringResource(R.string.chat_detail_actions_label),
         modifier = modifier,
         shape = shape,
         colors = androidx.wear.compose.material3.CardDefaults.cardColors(

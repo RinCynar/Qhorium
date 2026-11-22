@@ -8,7 +8,8 @@ import android.os.Handler
 import android.os.Looper
 import android.provider.OpenableColumns
 import android.util.Log
-import androidx.lifecycle.ViewModel
+import android.app.Application
+import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import com.tencent.mobileqq.qroute.QRoute
 import com.tencent.qqnt.aio.api.IAIOFileTransfer
@@ -47,6 +48,7 @@ import rj.qmce.lite.data.chat.PttMediaRef
 import rj.qmce.lite.data.chat.PttTranslationPhase
 import rj.qmce.lite.data.chat.PttTranslationState
 import rj.qmce.lite.data.chat.RichMediaKey
+import rj.qmce.lite.R
 import rj.qmce.lite.data.chat.RichMediaRepository
 import rj.qmce.lite.data.chat.RichMediaRequestState
 import rj.qmce.lite.data.chat.RichMessageMetadataParser
@@ -60,7 +62,54 @@ import java.util.concurrent.atomic.AtomicInteger
 import java.util.concurrent.atomic.AtomicLong
 import java.util.concurrent.atomic.AtomicReference
 
-class ChatDetailViewModel : ViewModel() {
+sealed interface UiText {
+    data class DynamicString(val value: String) : UiText
+    data class StringResource(val resId: Int, val args: List<Any> = emptyList()) : UiText {
+        constructor(resId: Int, vararg args: Any) : this(resId, args.toList())
+    }
+
+    fun asString(context: Context): String = when (this) {
+        is DynamicString -> value
+        is StringResource -> if (args.isEmpty()) context.getString(resId) else context.getString(resId, *args.toTypedArray())
+    }
+}
+
+data class ChatDetailStatus(
+    val text: UiText,
+    val isTransient: Boolean = false,
+)
+
+class ChatDetailViewModel(application: Application) : AndroidViewModel(application) {
+
+    @Volatile private var uiContext: Context? = null
+    private val pttTranslationErrorResourceIds = ConcurrentHashMap<Long, Int>()
+
+    fun setUiContext(context: Context) {
+        val localizedContext = context.applicationContext.createConfigurationContext(context.resources.configuration)
+        val previousConfiguration = uiContext?.resources?.configuration
+        uiContext = localizedContext
+        if (previousConfiguration != localizedContext.resources.configuration) {
+            emitMessages()
+            _forwardDetailState.value = refreshLocalizedForwardState(_forwardDetailState.value)
+            val previousForwardStates = forwardDetailBackStack.toList()
+            forwardDetailBackStack.clear()
+            previousForwardStates.forEach { forwardDetailBackStack.addLast(refreshLocalizedForwardReady(it)) }
+            _inlineKeyboardActions.value = _inlineKeyboardActions.value.mapValues { (_, action) ->
+                if (action.phase == InlineKeyboardActionPhase.Pending) {
+                    action.copy(label = uiString(R.string.chat_status_action_processing))
+                } else action
+            }
+            val localizedErrors = _pttTranslationStates.value.mapValues { (messageId, state) ->
+                pttTranslationErrorResourceIds[messageId]?.let { resourceId ->
+                    state.copy(error = uiString(resourceId))
+                } ?: state
+            }
+            _pttTranslationStates.value = localizedErrors
+        }
+    }
+
+    private fun uiString(resId: Int, vararg args: Any): String =
+        (uiContext ?: getApplication()).let { if (args.isEmpty()) it.getString(resId) else it.getString(resId, *args) }
 
     companion object {
         private const val TAG = "QMCE"
@@ -254,11 +303,13 @@ class ChatDetailViewModel : ViewModel() {
         data class Ready(
             val title: String,
             val messages: List<UiMsg>,
+            val records: List<MsgRecord> = emptyList(),
         ) : ForwardDetailState
 
         data class Error(
             val title: String,
             val message: String,
+            val messageRes: Int? = null,
         ) : ForwardDetailState
     }
 
@@ -325,8 +376,39 @@ class ChatDetailViewModel : ViewModel() {
     private val _messages = MutableStateFlow<List<UiMsg>>(emptyList())
     val messages: StateFlow<List<UiMsg>> = _messages
 
+    private val _statusState = MutableStateFlow<ChatDetailStatus?>(null)
+    val statusState: StateFlow<ChatDetailStatus?> = _statusState
+
     private val _statusText = MutableStateFlow("")
     val statusText: StateFlow<String> = _statusText
+
+    private fun setStatus(text: UiText, isTransient: Boolean = false) {
+        _statusState.value = ChatDetailStatus(text, isTransient)
+        _statusText.value = when (text) {
+            is UiText.DynamicString -> text.value
+            is UiText.StringResource -> ""
+        }
+    }
+
+    private fun setStatus(text: String) {
+        if (text.isEmpty()) {
+            clearStatus()
+        } else {
+            _statusState.value = ChatDetailStatus(UiText.DynamicString(text))
+            _statusText.value = text
+        }
+    }
+
+    private fun clearStatus() {
+        _statusState.value = null
+        _statusText.value = ""
+    }
+
+    private fun refreshLocalizedForwardState(state: ForwardDetailState): ForwardDetailState =
+        if (state is ForwardDetailState.Ready) refreshLocalizedForwardReady(state) else state
+
+    private fun refreshLocalizedForwardReady(state: ForwardDetailState.Ready): ForwardDetailState.Ready =
+        if (state.records.isNotEmpty()) state.copy(messages = state.records.map(::toUiMsg)) else state
 
     private val _peerName = MutableStateFlow("")
     val peerName: StateFlow<String> = _peerName
@@ -367,6 +449,8 @@ class ChatDetailViewModel : ViewModel() {
     val groupMembersLoading: StateFlow<Boolean> = _groupMembersLoading
     private val _groupMembersError = MutableStateFlow<String?>(null)
     val groupMembersError: StateFlow<String?> = _groupMembersError
+    private val _groupMembersErrorResource = MutableStateFlow<Int?>(null)
+    val groupMembersErrorResource: StateFlow<Int?> = _groupMembersErrorResource
     private val _groupMemberLevels = MutableStateFlow<Map<String, Int>>(emptyMap())
     val groupMemberLevels: StateFlow<Map<String, Int>> = _groupMemberLevels
     private val _groupMemberTitles = MutableStateFlow<Map<String, String>>(emptyMap())
@@ -454,12 +538,14 @@ class ChatDetailViewModel : ViewModel() {
         synchronized(messageLock) { msgList.clear() }
         pttPlayedMessageIds.clear()
         pttTranslationRequests.clear()
+        pttTranslationErrorResourceIds.clear()
         pttTranslationHandler.removeCallbacksAndMessages(null)
         _pttTranslationStates.value = emptyMap()
         _messages.value = emptyList()
         _groupMembers.value = emptyList()
         _groupMembersLoading.value = false
         _groupMembersError.value = null
+        _groupMembersErrorResource.value = null
         _isLoadingOlder.value = false
         _hasOlderMessages.value = true
         _peerName.value = name
@@ -478,7 +564,7 @@ class ChatDetailViewModel : ViewModel() {
     }
 
     private fun loadMessages(runtime: AppRuntime?, session: Long) {
-        _statusText.value = "正在等待消息服务..."
+        setStatus(UiText.StringResource(R.string.chat_status_waiting_msg_service), isTransient = true)
         messageLoadJob?.cancel()
         messageLoadJob = viewModelScope.launch(Dispatchers.IO) {
             connectionMutex.withLock {
@@ -490,13 +576,12 @@ class ChatDetailViewModel : ViewModel() {
                     }
 
                     ChatRepository.Connection.KernelUnavailable -> {
-                        if (isCurrentSession(session)) _statusText.value = "KernelService 不可用"
+                        if (isCurrentSession(session)) setStatus(UiText.StringResource(R.string.chat_status_kernel_unavailable))
                     }
 
                     is ChatRepository.Connection.MsgServiceUnavailable -> {
                         if (isCurrentSession(session)) {
-                            _statusText.value =
-                                if (connection.timedOut) "消息服务初始化超时" else "MsgService 不可用"
+                            setStatus(if (connection.timedOut) UiText.StringResource(R.string.chat_status_msg_service_timeout) else UiText.StringResource(R.string.chat_status_msg_service_unavailable))
                         }
                     }
                 }
@@ -507,11 +592,11 @@ class ChatDetailViewModel : ViewModel() {
     private fun loadMessagesFromService(session: Long) {
         if (!isCurrentSession(session)) return
         if (!chatRepository.isConnected()) {
-            _statusText.value = "MsgService 不可用"
+            setStatus(UiText.StringResource(R.string.chat_status_msg_service_unavailable))
             return
         }
         val c = contact ?: return
-        _statusText.value = "加载中..."
+        setStatus(UiText.StringResource(R.string.chat_status_loading), isTransient = true)
         if (!startMessageListener(session, c)) {
             Log.w(TAG, "chatDetail: message listener registration failed")
         }
@@ -540,13 +625,13 @@ class ChatDetailViewModel : ViewModel() {
                     mergeMessages(list.orEmpty(), c)
                     emitMessages()
                     _hasOlderMessages.value = if (errorCode == 0) needContinue else false
-                    _statusText.value = ""
+                    clearStatus()
                 } else {
-                    _statusText.value = "消息记录加载失败: ${errMsg ?: errorCode}"
+                    setStatus(UiText.StringResource(R.string.chat_status_load_msg_failed, errMsg ?: errorCode.toString()))
                 }
             }
         if (!requested) {
-            _statusText.value = ""
+            clearStatus()
         }
     }
 
@@ -722,7 +807,7 @@ class ChatDetailViewModel : ViewModel() {
         synchronized(pendingMessageServiceActions) {
             pendingMessageServiceActions += session to action
         }
-        _statusText.value = "正在等待消息服务..."
+        setStatus(UiText.StringResource(R.string.chat_status_waiting_msg_service), isTransient = true)
         if (!messageServiceConnectionInFlight.compareAndSet(false, true)) return
 
         val runtime = chatRuntime
@@ -743,22 +828,18 @@ class ChatDetailViewModel : ViewModel() {
                     if (ready) {
                         pendingActions.forEach { (actionSession, pendingAction) ->
                             if (isCurrentSession(actionSession)) {
-                                _statusText.value = ""
+                                clearStatus()
                                 pendingAction()
                             }
                         }
                     } else when (connection) {
                         ChatRepository.Connection.KernelUnavailable -> {
-                            if (isCurrentSession(session)) _statusText.value = "KernelService 不可用"
+                            if (isCurrentSession(session)) setStatus(UiText.StringResource(R.string.chat_status_kernel_unavailable))
                         }
 
                         is ChatRepository.Connection.MsgServiceUnavailable -> {
                             if (isCurrentSession(session)) {
-                                _statusText.value = if (connection.timedOut) {
-                                    "消息服务初始化超时"
-                                } else {
-                                    "MsgService 不可用"
-                                }
+                                setStatus(if (connection.timedOut) UiText.StringResource(R.string.chat_status_msg_service_timeout) else UiText.StringResource(R.string.chat_status_msg_service_unavailable))
                             }
                         }
 
@@ -778,7 +859,7 @@ class ChatDetailViewModel : ViewModel() {
             return
         }
         val appContext = context.applicationContext
-        _statusText.value = "正在准备图片…"
+        setStatus(UiText.StringResource(R.string.chat_status_preparing_image))
         Thread {
             runCatching {
                 val element = ChatSendPipeline.buildPicElementFromUri(
@@ -807,15 +888,15 @@ class ChatDetailViewModel : ViewModel() {
                         }
                         RecentMessageStore.put(peerId, rec)
                         Log.d(TAG, "sendImage: put to RecentMessageStore id=$peerId")
-                        _statusText.value = ""
+                        clearStatus()
                     } else {
-                        _statusText.value = "发送图片失败: $errMsg"
+                        setStatus(UiText.StringResource(R.string.chat_status_send_image_failed, errMsg.orEmpty()))
                     }
                 }
-                if (!sent) _statusText.value = "消息服务不可用"
+                if (!sent) setStatus(UiText.StringResource(R.string.chat_status_msg_service_unavailable))
             }.onFailure {
                 Log.w(TAG, "sendImage failed", it)
-                _statusText.value = "读取图片失败: ${it.message}"
+                setStatus(UiText.StringResource(R.string.chat_status_read_image_failed_generic))
             }
         }.apply {
             isDaemon = true
@@ -825,14 +906,14 @@ class ChatDetailViewModel : ViewModel() {
 
     fun sendVideo(context: Context, uri: Uri) {
         val c = contact ?: run {
-            _statusText.value = "聊天不可用，无法发送视频"
+            setStatus(UiText.StringResource(R.string.chat_status_chat_unavailable_video))
             return
         }
         if (!chatRepository.isConnected()) {
             runWhenMessageServiceReady { sendVideo(context, uri) }
             return
         }
-        _statusText.value = "正在准备视频…"
+        setStatus(UiText.StringResource(R.string.chat_status_preparing_video))
         Thread {
             runCatching {
                 val videoFile =
@@ -930,15 +1011,15 @@ class ChatDetailViewModel : ViewModel() {
                                 .set(record, arrayListOf(element))
                         }
                         RecentMessageStore.put(peerId, record)
-                        _statusText.value = "视频已发送"
+                        setStatus(UiText.StringResource(R.string.chat_status_video_sent))
                     } else {
-                        _statusText.value = "发送视频失败：${errMsg ?: code}"
+                        setStatus(UiText.StringResource(R.string.chat_status_send_video_failed, errMsg ?: code.toString()))
                     }
                 }
-                if (!sent) _statusText.value = "消息服务不可用"
+                if (!sent) setStatus(UiText.StringResource(R.string.chat_status_msg_service_unavailable))
             }.onFailure {
                 Log.w(TAG, "sendVideo failed", it)
-                _statusText.value = "发送视频失败：${it.message ?: "未知错误"}"
+                setStatus(UiText.StringResource(R.string.chat_status_send_video_failed_generic))
             }
         }.apply {
             isDaemon = true
@@ -950,12 +1031,12 @@ class ChatDetailViewModel : ViewModel() {
 
     fun requestFileDownload(message: UiMsg, content: MessageContent.File): Boolean {
         val unavailableReason = fileDownloadUnavailableReason(content) ?: return false
-        _statusText.value = unavailableReason
+        setStatus(unavailableReason)
         return false
     }
 
     fun fileDownloadUnavailableReason(content: MessageContent.File): String? = when {
-        content.invalidState != null && content.invalidState != 0 -> "文件不可用"
+        content.invalidState != null && content.invalidState != 0 -> uiString(R.string.chat_file_expired)
         LocalMediaResolver.resolveFile(content.path) != null -> null
         else -> RichMediaRepository.fileDownloadUnavailableReason()
     }
@@ -979,7 +1060,7 @@ class ChatDetailViewModel : ViewModel() {
      */
     fun sendVoice(recordedFile: File, durationMillis: Long, formatType: Int) {
         val c = contact ?: run {
-            _statusText.value = "聊天不可用，无法发送语音"
+            setStatus(UiText.StringResource(R.string.chat_status_chat_unavailable_voice))
             return
         }
         if (!chatRepository.isConnected()) {
@@ -987,11 +1068,11 @@ class ChatDetailViewModel : ViewModel() {
             return
         }
         if (!recordedFile.isFile || recordedFile.length() <= 0L) {
-            _statusText.value = "录音文件无效"
+            setStatus(UiText.StringResource(R.string.chat_status_voice_file_invalid))
             return
         }
 
-        _statusText.value = "正在发送语音..."
+        setStatus(UiText.StringResource(R.string.chat_status_sending_voice))
         Thread {
             runCatching {
                 val sourceMd5 = md5File(recordedFile)
@@ -1061,15 +1142,15 @@ class ChatDetailViewModel : ViewModel() {
                             field.set(rec, arrayListOf(element))
                         }
                         RecentMessageStore.put(peerId, rec)
-                        _statusText.value = ""
+                        clearStatus()
                     } else {
-                        _statusText.value = "发送语音失败: ${errMsg.orEmpty()}"
+                        setStatus(UiText.StringResource(R.string.chat_status_send_voice_failed, errMsg.orEmpty()))
                     }
                 }
-                if (!sent) _statusText.value = "消息服务不可用，无法发送语音"
+                if (!sent) setStatus(UiText.StringResource(R.string.chat_status_msg_service_unavailable_voice))
             }.onFailure {
                 Log.w(TAG, "sendVoice failed", it)
-                _statusText.value = "发送语音失败: ${it.message ?: "未知错误"}"
+                setStatus(UiText.StringResource(R.string.chat_status_send_voice_failed_generic))
             }
         }.apply {
             isDaemon = true
@@ -1079,11 +1160,11 @@ class ChatDetailViewModel : ViewModel() {
 
     fun sendFile(context: Context, uri: Uri) {
         val target = contact ?: run {
-            _statusText.value = "聊天不可用，无法发送文件"
+            setStatus(UiText.StringResource(R.string.chat_status_chat_unavailable_file))
             return
         }
         val appContext = context.applicationContext
-        _statusText.value = "正在准备文件..."
+        setStatus(UiText.StringResource(R.string.chat_status_preparing_file))
         Thread {
             runCatching {
                 val displayName = appContext.contentResolver.query(
@@ -1094,7 +1175,7 @@ class ChatDetailViewModel : ViewModel() {
                     null,
                 )?.use { cursor ->
                     if (cursor.moveToFirst()) cursor.getString(0) else null
-                }?.takeIf(String::isNotBlank) ?: "发送文件"
+                }?.takeIf(String::isNotBlank) ?: uiString(R.string.chat_file_default_name)
                 val safeName = displayName.replace(Regex("[/\\\\]"), "_")
                 val sendDir = File(appContext.cacheDir, "qmce-send-files").apply { mkdirs() }
                 val localFile = File(sendDir, "${System.currentTimeMillis()}-$safeName")
@@ -1105,16 +1186,16 @@ class ChatDetailViewModel : ViewModel() {
 
                 val transfer = QRoute.api(IAIOFileTransfer::class.java)
                 transfer.sendLocalFile(target, localFile.absolutePath) { code, errMsg ->
-                    _statusText.value = if (code == 0) {
-                        "文件已提交：$displayName"
+                    if (code == 0) {
+                        setStatus(UiText.StringResource(R.string.chat_status_file_submitted, displayName))
                     } else {
-                        "文件发送失败：${errMsg ?: code}"
+                        setStatus(UiText.StringResource(R.string.chat_status_send_file_failed, errMsg ?: code.toString()))
                     }
                     if (code == 0) localFile.delete()
                 }
             }.onFailure {
                 Log.w(TAG, "sendFile failed", it)
-                _statusText.value = "文件发送失败：${it.message ?: "未知错误"}"
+                setStatus(UiText.StringResource(R.string.chat_status_send_file_failed_generic))
             }
         }.apply { isDaemon = true; start() }
     }
@@ -1151,10 +1232,10 @@ class ChatDetailViewModel : ViewModel() {
                 }
                 RecentMessageStore.put(peerId, rec)
             } else {
-                _statusText.value = "发送失败: $errMsg"
+                setStatus(UiText.StringResource(R.string.chat_status_send_failed, errMsg.orEmpty()))
             }
         }
-        if (!sent) _statusText.value = "消息服务不可用"
+        if (!sent) setStatus(UiText.StringResource(R.string.chat_status_msg_service_unavailable))
     }
 
     fun loadGroupMembers(
@@ -1163,8 +1244,9 @@ class ChatDetailViewModel : ViewModel() {
         updateStatus: Boolean = true,
     ) {
         if (groupCode <= 0L) {
-            _groupMembersError.value = "群号无效"
-            if (updateStatus) _statusText.value = "群号无效"
+            _groupMembersError.value = null
+            _groupMembersErrorResource.value = R.string.chat_status_invalid_group_code
+            if (updateStatus) setStatus(UiText.StringResource(R.string.chat_status_invalid_group_code))
             return
         }
         val cached = GroupMemberRepository.cached(groupCode)
@@ -1175,11 +1257,13 @@ class ChatDetailViewModel : ViewModel() {
             groupMemberLevelGroupCode.set(groupCode)
             _groupMembersLoading.value = false
             _groupMembersError.value = null
+            _groupMembersErrorResource.value = null
             return
         }
         _groupMembersLoading.value = true
         _groupMembersError.value = null
-        if (updateStatus) _statusText.value = "正在加载群成员..."
+        _groupMembersErrorResource.value = null
+        if (updateStatus) setStatus(UiText.StringResource(R.string.chat_status_loading_group_members))
         val requested = GroupMemberRepository.load(groupCode, forceRefresh) { members, error ->
             _groupMembersLoading.value = false
             if (members != null) {
@@ -1188,16 +1272,19 @@ class ChatDetailViewModel : ViewModel() {
                 _groupMemberTitles.value = GroupMemberRepository.cachedMemberTitles(groupCode)
                 groupMemberLevelGroupCode.set(groupCode)
                 _groupMembersError.value = null
-                if (updateStatus) _statusText.value = ""
+                _groupMembersErrorResource.value = null
+                if (updateStatus) clearStatus()
             } else {
-                _groupMembersError.value = error ?: "获取群成员失败"
-                if (updateStatus) _statusText.value = error ?: "获取群成员失败"
+                _groupMembersError.value = error
+                _groupMembersErrorResource.value = if (error.isNullOrBlank()) R.string.chat_status_get_group_members_failed else null
+                if (updateStatus) setStatus(if (error != null) UiText.DynamicString(error) else UiText.StringResource(R.string.chat_status_get_group_members_failed))
             }
         }
         if (!requested) {
             _groupMembersLoading.value = false
-            _groupMembersError.value = "群服务不可用"
-            if (updateStatus) _statusText.value = "群服务不可用"
+            _groupMembersError.value = null
+            _groupMembersErrorResource.value = R.string.chat_status_group_service_unavailable
+            if (updateStatus) setStatus(UiText.StringResource(R.string.chat_status_group_service_unavailable))
         }
     }
 
@@ -1235,7 +1322,7 @@ class ChatDetailViewModel : ViewModel() {
             return
         }
 
-        _statusText.value = "正在准备消息..."
+        setStatus(UiText.StringResource(R.string.chat_status_preparing_message))
         val appContext = context.applicationContext
         Thread {
             runCatching {
@@ -1359,7 +1446,7 @@ class ChatDetailViewModel : ViewModel() {
                             }
                             if (allReady && dispatched.compareAndSet(false, true)) {
                                 if (preparationFailed.get()) {
-                                    _statusText.value = "系列表情准备失败，请重试"
+                                    setStatus(UiText.StringResource(R.string.chat_status_market_face_failed))
                                 } else {
                                     dispatchPreparedElements(c, elements)
                                 }
@@ -1369,7 +1456,7 @@ class ChatDetailViewModel : ViewModel() {
                 }
             }.onFailure {
                 Log.w(TAG, "sendMixed failed", it)
-                _statusText.value = "消息发送失败：${it.message ?: "未知错误"}"
+                setStatus(UiText.StringResource(R.string.chat_status_send_msg_failed_generic))
             }
         }.apply { isDaemon = true; start() }
     }
@@ -1388,7 +1475,7 @@ class ChatDetailViewModel : ViewModel() {
             runWhenMessageServiceReady { sendSingleEmotion(context, selection) }
             return
         }
-        _statusText.value = "正在准备表情..."
+        setStatus(UiText.StringResource(R.string.chat_status_preparing_face))
         Thread {
             when (selection) {
                 is EmotionRepository.Selection.SystemFace -> {
@@ -1398,7 +1485,7 @@ class ChatDetailViewModel : ViewModel() {
                     }.getOrNull()
                     if (element == null) {
                         Log.w(TAG, "sendSingleEmotion: system face construction failed selection=$selection")
-                        _statusText.value = "表情准备失败，请重试"
+                        setStatus(UiText.StringResource(R.string.chat_status_face_failed))
                     } else {
                         dispatchPreparedElements(currentContact, arrayListOf(element))
                     }
@@ -1411,7 +1498,7 @@ class ChatDetailViewModel : ViewModel() {
                             "sendSingleEmotion: market element ready=${element != null} selection=$selection",
                         )
                         if (element == null) {
-                            _statusText.value = "系列表情准备失败，请重试"
+                            setStatus(UiText.StringResource(R.string.chat_status_market_face_failed))
                         } else {
                             dispatchPreparedElements(currentContact, arrayListOf(element))
                         }
@@ -1448,12 +1535,12 @@ class ChatDetailViewModel : ViewModel() {
                     field.set(record, elements)
                 }
                 RecentMessageStore.put(peerId, record)
-                _statusText.value = ""
+                clearStatus()
             } else {
-                _statusText.value = "发送失败：${errMsg ?: code}"
+                setStatus(UiText.StringResource(R.string.chat_status_send_failed, errMsg ?: code.toString()))
             }
         }
-        if (!sent && !callbackReceived.get()) _statusText.value = "消息服务不可用"
+        if (!sent && !callbackReceived.get()) setStatus(UiText.StringResource(R.string.chat_status_msg_service_unavailable))
     }
 
     private fun createTextElement(content: String): MsgElement = MsgElement().apply {
@@ -1529,7 +1616,7 @@ class ChatDetailViewModel : ViewModel() {
         replyTarget?.let { target ->
             val replyElement = createReplyElement(target)
             if (replyElement == null) {
-                _statusText.value = "回复消息不可用"
+                setStatus(UiText.StringResource(R.string.chat_status_reply_unavailable))
                 return
             }
             elements.add(replyElement)
@@ -1557,10 +1644,10 @@ class ChatDetailViewModel : ViewModel() {
                 RecentMessageStore.put(peerId, rec)
                 Log.d(TAG, "sendMsg: put to RecentMessageStore id=$peerId")
             } else {
-                _statusText.value = "发送失败: $errMsg"
+                setStatus(UiText.StringResource(R.string.chat_status_send_failed, errMsg.orEmpty()))
             }
         }
-        if (!sent) _statusText.value = "消息服务不可用"
+        if (!sent) setStatus(UiText.StringResource(R.string.chat_status_msg_service_unavailable))
     }
 
     private fun createReplyElement(target: ReplyTarget): MsgElement? = runCatching {
@@ -1575,18 +1662,18 @@ class ChatDetailViewModel : ViewModel() {
 
     fun prepareReply(message: UiMsg): Boolean {
         if (message.msgId <= 0L) {
-            _statusText.value = "这条消息暂时无法回复"
+            setStatus(UiText.StringResource(R.string.chat_status_cannot_reply_this))
             return false
         }
         val target = ReplyTarget(
             messageId = message.msgId,
             senderUid = message.senderUid,
-            senderName = message.senderNick.ifBlank { "对方" },
-            summary = message.text.replace('\n', ' ').take(80).ifBlank { "[消息]" },
+            senderName = message.senderNick.ifBlank { uiString(R.string.chat_reply_other) },
+            summary = message.text.replace('\n', ' ').take(80).ifBlank { uiString(R.string.chat_reply_message) },
             isGroupChat = message.chatType == 2,
         )
         if (createReplyElement(target) == null) {
-            _statusText.value = "回复消息不可用"
+            setStatus(UiText.StringResource(R.string.chat_status_reply_unavailable))
             return false
         }
         _pendingReplyTarget.value = target
@@ -1767,7 +1854,7 @@ class ChatDetailViewModel : ViewModel() {
 
                     element.avRecordElement != null -> element.avRecordElement?.let { record ->
                         MessageContent.CallRecord(
-                            text = record.text?.takeIf { it.isNotBlank() } ?: "通话记录",
+                            text = record.text?.takeIf { it.isNotBlank() } ?: uiString(R.string.chat_generated_call_record),
                             type = record.type,
                             time = record.time,
                             hasRead = record.hasRead,
@@ -1775,14 +1862,14 @@ class ChatDetailViewModel : ViewModel() {
                     } ?: MessageContent.Unsupported(element.elementType)
 
                     element.prologueMsgElement != null -> MessageContent.Text(
-                        element.prologueMsgElement?.text.orEmpty().ifBlank { "会话开始" },
+                        element.prologueMsgElement?.text.orEmpty().ifBlank { uiString(R.string.chat_generated_session_start) },
                     )
 
                     element.taskTopMsgElement != null -> element.taskTopMsgElement?.let { task ->
                         MessageContent.Card(
-                            title = task.msgTitle?.takeIf { it.isNotBlank() } ?: "任务消息",
+                            title = task.msgTitle?.takeIf { it.isNotBlank() } ?: uiString(R.string.chat_generated_task_message),
                             description = task.msgSummary.orEmpty(),
-                            tag = "任务",
+                            tag = uiString(R.string.chat_generated_task),
                             previewUrl = task.iconUrl?.takeIf { it.isNotBlank() },
                         )
                     } ?: MessageContent.Unsupported(element.elementType)
@@ -1805,11 +1892,11 @@ class ChatDetailViewModel : ViewModel() {
                             MessageContent.Unsupported(element.elementType)
                         } else {
                             MessageContent.Card(
-                                title = "游戏结果",
+                                title = uiString(R.string.chat_generated_game_result),
                                 description = users.joinToString("\n") { user ->
-                                    "${user.uid.orEmpty()} · 排名 ${user.rank} · 结果 ${user.result}"
+                                    uiString(R.string.chat_generated_game_result_line, user.uid.orEmpty(), user.rank, user.result)
                                 },
-                                tag = "互动消息",
+                                tag = uiString(R.string.chat_generated_interactive),
                                 previewUrl = null,
                             )
                         }
@@ -1825,9 +1912,9 @@ class ChatDetailViewModel : ViewModel() {
                             MessageContent.Unsupported(element.elementType)
                         } else {
                             MessageContent.Card(
-                                title = title ?: "互动消息",
+                            title = title ?: uiString(R.string.chat_generated_interactive),
                                 description = description,
-                                tag = "互动消息",
+                                tag = uiString(R.string.chat_generated_interactive),
                                 previewUrl = preview,
                             ).takeUnless(::isPlaceholderOnlyCard)
                                 ?: MessageContent.Unsupported(element.elementType)
@@ -1841,7 +1928,7 @@ class ChatDetailViewModel : ViewModel() {
                                 ?: reply.sourceMsgTextElems
                                     ?.joinToString("") { it.textElemContent.orEmpty() }
                                     ?.takeIf { it.isNotBlank() }
-                                ?: if (reply.sourceMsgIsIncPic) "[图片]" else "原消息",
+                                ?: if (reply.sourceMsgIsIncPic) uiString(R.string.chat_input_token_image) else uiString(R.string.chat_reply_original),
                             targetMessageId = reply.replayMsgId,
                             targetSequence = reply.replayMsgSeq,
                             expired = reply.sourceMsgExpired,
@@ -1874,7 +1961,7 @@ class ChatDetailViewModel : ViewModel() {
 
                     element.elementType == 11 && element.marketFaceElement != null -> element.marketFaceElement?.let { face ->
                         MessageContent.MarketFace(
-                            name = face.faceName?.takeIf { it.isNotBlank() } ?: "[动画表情]",
+                            name = face.faceName?.takeIf { it.isNotBlank() } ?: uiString(R.string.chat_generated_animated_emoji),
                             staticPath = face.staticFacePath?.takeIf { it.isNotBlank() },
                             dynamicPath = face.dynamicFacePath?.takeIf { it.isNotBlank() },
                             width = face.imageWidth,
@@ -1887,7 +1974,7 @@ class ChatDetailViewModel : ViewModel() {
 
                     element.elementType == 6 && element.faceElement != null -> element.faceElement?.let { face ->
                         MessageContent.Face(
-                            text = face.faceText?.takeIf { it.isNotBlank() } ?: "[表情]",
+                            text = face.faceText?.takeIf { it.isNotBlank() } ?: uiString(R.string.chat_input_token_face),
                             packId = face.packId?.takeIf { it.isNotBlank() },
                             stickerId = face.stickerId?.takeIf { it.isNotBlank() },
                             stickerType = face.stickerType,
@@ -1905,7 +1992,7 @@ class ChatDetailViewModel : ViewModel() {
                         )
                         MessageContent.File(
                             elementId = element.elementId,
-                            name = file.fileName?.takeIf { it.isNotBlank() } ?: "未命名文件",
+                            name = file.fileName?.takeIf { it.isNotBlank() } ?: uiString(R.string.chat_generated_unnamed_file),
                             path = file.filePath?.takeIf { it.isNotBlank() },
                             sizeBytes = file.fileSize,
                             progress = file.progress,
@@ -1974,20 +2061,20 @@ class ChatDetailViewModel : ViewModel() {
                     } ?: MessageContent.Unsupported(element.elementType)
 
                     element.calendarElement != null -> {
-                        val title = firstNonBlank(element.calendarElement?.summary, element.calendarElement?.msg) ?: "日程提醒"
-                        MessageContent.Text("[日程: $title]")
+                        val title = firstNonBlank(element.calendarElement?.summary, element.calendarElement?.msg) ?: uiString(R.string.chat_generated_schedule)
+                        MessageContent.Text(uiString(R.string.chat_generated_schedule_label, title))
                     }
 
                     element.textGiftElement != null -> {
                         val gift = element.textGiftElement
-                        val name = gift?.giftName?.takeIf { it.isNotBlank() } ?: "礼物"
-                        MessageContent.Text("[送出 $name]")
+                        val name = gift?.giftName?.takeIf { it.isNotBlank() } ?: uiString(R.string.chat_generated_gift)
+                        MessageContent.Text(uiString(R.string.chat_generated_gift_sent, name))
                     }
 
                     element.liveGiftElement != null -> {
                         val gift = element.liveGiftElement
-                        val name = gift?.kStrGiftName?.takeIf { it.isNotBlank() } ?: "直播礼物"
-                        MessageContent.Text("[直播送礼: $name]")
+                        val name = gift?.kStrGiftName?.takeIf { it.isNotBlank() } ?: uiString(R.string.chat_generated_live_gift)
+                        MessageContent.Text(uiString(R.string.chat_generated_live_gift_sent, name))
                     }
 
                     element.arkElement != null -> element.arkElement?.let { ark ->
@@ -2017,7 +2104,7 @@ class ChatDetailViewModel : ViewModel() {
 
                     element.shareLocationElement != null -> element.shareLocationElement?.let { location ->
                         MessageContent.Location(
-                            title = location.text?.takeIf { it.isNotBlank() } ?: "位置分享",
+                        title = location.text?.takeIf { it.isNotBlank() } ?: uiString(R.string.chat_generated_location),
                             detail = location.ext?.takeIf { it.isNotBlank() }.orEmpty(),
                         )
                     } ?: MessageContent.Unsupported(element.elementType)
@@ -2033,7 +2120,7 @@ class ChatDetailViewModel : ViewModel() {
                             fb?.yellowFaceInfo?.text,
                             fb?.content,
                             fb?.oldVersionStr,
-                        ) ?: "[表情]"
+                        ) ?: uiString(R.string.chat_input_token_face)
                         MessageContent.Text(summary)
                     }
 
@@ -2045,7 +2132,7 @@ class ChatDetailViewModel : ViewModel() {
                 }
             }.getOrElse { error ->
                 Log.w(TAG, "chatDetail: render element failed type=${element.elementType}", error)
-                MessageContent.Unsupported(element.elementType, "渲染失败，可重试")
+                MessageContent.Unsupported(element.elementType, uiString(R.string.chat_generated_render_failed))
             }
             if (content !is MessageContent.Text || content.value.isNotEmpty()) add(content)
         }
@@ -2059,7 +2146,7 @@ class ChatDetailViewModel : ViewModel() {
             reply.senderUidStr?.trim()?.takeIf { it.isNotEmpty() && it != "0" }?.let(::add)
             reply.senderUid?.takeIf { it > 0L }?.toString()?.let(::add)
         }.distinct()
-        if (identifiers.isEmpty()) return "回复消息"
+        if (identifiers.isEmpty()) return uiString(R.string.chat_reply_message)
 
         identifiers.asSequence()
             .mapNotNull(replyNicknameCache::get)
@@ -2125,23 +2212,23 @@ class ChatDetailViewModel : ViewModel() {
     private fun List<MessageContent>.summary(): String = joinToString(separator = "") { content ->
         when (content) {
             is MessageContent.Text -> content.value
-            is MessageContent.Image -> "[图片]"
+            is MessageContent.Image -> uiString(R.string.chat_input_token_image)
             is MessageContent.Face -> content.text
             is MessageContent.MarketFace -> content.name
-            is MessageContent.Voice -> "[语音]"
-            is MessageContent.Video -> "[视频]"
-            is MessageContent.File -> "[文件]"
-            is MessageContent.Reply -> "[回复]"
+            is MessageContent.Voice -> uiString(R.string.chat_msg_voice_cd)
+            is MessageContent.Video -> uiString(R.string.chat_msg_video_title)
+            is MessageContent.File -> uiString(R.string.chat_generated_file)
+            is MessageContent.Reply -> uiString(R.string.chat_generated_reply)
             is MessageContent.Card -> content.title
             is MessageContent.StructCard -> content.title
             is MessageContent.Forward -> content.title
             is MessageContent.SystemTip -> content.text
             is MessageContent.Location -> content.title
             is MessageContent.Wallet -> content.title
-            is MessageContent.InlineKeyboard -> "[机器人消息]"
+            is MessageContent.InlineKeyboard -> uiString(R.string.chat_msg_bot_msg)
             is MessageContent.Markdown -> content.value
             is MessageContent.CallRecord -> content.text
-            is MessageContent.Unsupported -> "暂不支持该消息展示"
+            is MessageContent.Unsupported -> uiString(R.string.chat_struct_unsupported)
         }
     }.ifEmpty { "..." }
 
@@ -2157,7 +2244,7 @@ class ChatDetailViewModel : ViewModel() {
                 confirmRequired,
             )
             return MessageContent.Card(
-                title = metadata.title.ifBlank { "群公告" },
+                title = metadata.title.ifBlank { uiString(R.string.chat_generated_group_announcement) },
                 description = metadata.description,
                 tag = metadata.tag,
                 previewUrl = metadata.previewUrl,
@@ -2242,13 +2329,13 @@ class ChatDetailViewModel : ViewModel() {
             display?.title,
             fallbackDisplay?.title,
             wallet.name,
-        ) ?: "QQ红包"
+        ) ?: uiString(R.string.chat_generated_red_packet)
         val description = firstNonBlank(
             display?.content,
             fallbackDisplay?.content,
             display?.subTitle,
             fallbackDisplay?.subTitle,
-        ) ?: "红包消息"
+        ) ?: uiString(R.string.chat_generated_red_packet_message)
         val notice = firstNonBlank(display?.notice, fallbackDisplay?.notice)
         val iconUrl = firstNonBlank(display?.iconUrl, fallbackDisplay?.iconUrl)
             ?.takeIf(::isHttpUrl)
@@ -2282,7 +2369,7 @@ class ChatDetailViewModel : ViewModel() {
                         stableKey = "$rowIndex:$columnIndex:${button.id.orEmpty()}:${button.data.orEmpty()}",
                         id = button.id.orEmpty(),
                         data = button.data.orEmpty(),
-                        label = firstNonBlank(button.label, button.visitedLabel) ?: "操作",
+                        label = firstNonBlank(button.label, button.visitedLabel) ?: uiString(R.string.chat_generated_operation),
                         visitedLabel = firstNonBlank(button.visitedLabel),
                         type = button.type,
                         unsupportTips = firstNonBlank(button.unsupportTips),
@@ -2304,11 +2391,11 @@ class ChatDetailViewModel : ViewModel() {
         val actionKey = inlineKeyboardActionKey(message, button)
         if (_inlineKeyboardActions.value[actionKey]?.phase == InlineKeyboardActionPhase.Pending) return true
         if (button.id.isBlank() && button.data.isBlank()) {
-            _statusText.value = button.unsupportTips ?: "此按钮缺少操作参数"
+            setStatus(if (button.unsupportTips != null) UiText.DynamicString(button.unsupportTips) else UiText.StringResource(R.string.chat_status_btn_missing_params))
             return false
         }
         _inlineKeyboardActions.value = _inlineKeyboardActions.value + (
-                actionKey to InlineKeyboardActionState(InlineKeyboardActionPhase.Pending, "处理中…")
+                actionKey to InlineKeyboardActionState(InlineKeyboardActionPhase.Pending, uiString(R.string.chat_status_action_processing))
                 )
         val info = InlineKeyboardClickInfo().apply {
             botAppid = keyboard.botAppid
@@ -2331,20 +2418,19 @@ class ChatDetailViewModel : ViewModel() {
                                 label
                             )
                             )
-                    _statusText.value = "操作已发送"
+                    setStatus(UiText.StringResource(R.string.chat_status_action_sent))
                 } else {
                     _inlineKeyboardActions.value = _inlineKeyboardActions.value - actionKey
-                    _statusText.value = "操作失败：${
-                        firstNonBlank(
-                            resultMessage,
-                            errorMessage
-                        ) ?: "${errorCode}/${resultCode}"
-                    }"
+                    val errDetail = firstNonBlank(
+                        resultMessage,
+                        errorMessage
+                    ) ?: "${errorCode}/${resultCode}"
+                    setStatus(UiText.StringResource(R.string.chat_status_action_failed, errDetail))
                 }
             }
         if (!requested) {
             _inlineKeyboardActions.value = _inlineKeyboardActions.value - actionKey
-            _statusText.value = "操作失败：消息服务不可用"
+            setStatus(UiText.StringResource(R.string.chat_status_action_failed_service))
         }
         return requested
     }
@@ -2372,17 +2458,17 @@ class ChatDetailViewModel : ViewModel() {
     }
 
     private fun extractSystemTip(element: MsgElement): String {
-        val gray = element.grayTipElement ?: return "系统消息"
+        val gray = element.grayTipElement ?: return uiString(R.string.chat_generated_system_message)
         when (gray.subElementType) {
             MsgConstant.GRAYTIPELEMENTSUBTYPEPROCLAMATION -> {
                 return gray.jsonGrayTipElement?.recentAbstract?.trim()?.takeIf(String::isNotBlank)
-                    ?: "群公告已更新"
+                    ?: uiString(R.string.chat_generated_announcement_updated)
             }
 
             MsgConstant.GRAYTIPELEMENTSUBTYPEEMOJIREPLY -> {
                 return gray.jsonGrayTipElement?.recentAbstract?.trim()?.takeIf(String::isNotBlank)
                     ?: gray.jsonGrayTipElement?.jsonStr?.trim()?.takeIf(String::isNotBlank)
-                    ?: "表情回复"
+                    ?: uiString(R.string.chat_generated_emoji_reply)
             }
         }
         val direct = gray.jsonGrayTipElement?.recentAbstract
@@ -2529,7 +2615,7 @@ class ChatDetailViewModel : ViewModel() {
                         kind = MessageNavigationTargetKind.FirstUnread,
                         sequence = snapshot.firstUnreadSequence,
                         unreadCount = snapshot.unreadCount,
-                        label = "${if (snapshot.unreadCount > 99) "99+" else snapshot.unreadCount} 条新消息",
+                        label = uiString(R.string.chat_generated_unread_label, if (snapshot.unreadCount > 99) "99+" else snapshot.unreadCount),
                     ),
                 )
             }
@@ -2561,7 +2647,7 @@ class ChatDetailViewModel : ViewModel() {
             return
         }
         if (!_hasOlderMessages.value) {
-            failMessageNavigation(target, "没有找到对应的历史消息")
+            failMessageNavigation(target, uiString(R.string.chat_nav_history_not_found))
             return
         }
 
@@ -2575,7 +2661,7 @@ class ChatDetailViewModel : ViewModel() {
             msgList.firstOrNull()?.let(::messageIdentity)
         }
         if (!loadOlderMessages()) {
-            failMessageNavigation(target, "历史消息加载请求失败")
+            failMessageNavigation(target, uiString(R.string.chat_nav_history_request_failed))
         }
     }
 
@@ -2587,7 +2673,7 @@ class ChatDetailViewModel : ViewModel() {
             msgList.firstOrNull()?.let(::messageIdentity)
         }
         if (added <= 0 && currentOldestKey == messageNavigationLastOldestKey) {
-            failMessageNavigation(target, "历史消息没有继续向前推进")
+            failMessageNavigation(target, uiString(R.string.chat_nav_history_no_progress))
             return
         }
         locateOrLoadMessageNavigationTarget(target)
@@ -2694,7 +2780,7 @@ class ChatDetailViewModel : ViewModel() {
         val media = voice?.media
         if (currentContact == null || media == null || message.msgId <= 0L) {
             media?.messageId?.takeIf { it > 0L }?.let {
-                setPttTranslationState(it, PttTranslationPhase.Failed, "这条语音暂时无法转换")
+                setPttTranslationState(it, PttTranslationPhase.Failed, errorResourceId = R.string.chat_voice_transcribe_failed)
             }
             return false
         }
@@ -2703,7 +2789,7 @@ class ChatDetailViewModel : ViewModel() {
             setPttTranslationState(
                 message.msgId,
                 PttTranslationPhase.Failed,
-                "语音数据尚未准备好",
+                errorResourceId = R.string.chat_voice_transcribe_failed,
             )
             return false
         }
@@ -2729,7 +2815,8 @@ class ChatDetailViewModel : ViewModel() {
                     message.msgId,
                     requestToken,
                     PttTranslationPhase.Failed,
-                    errorMessage ?: "语音转文字失败（$errorCode）",
+                    errorMessage,
+                    if (errorMessage.isNullOrBlank()) R.string.chat_voice_transcribe_failed else null,
                 )
                 return@translatePttToText
             }
@@ -2746,7 +2833,7 @@ class ChatDetailViewModel : ViewModel() {
                 message.msgId,
                 requestToken,
                 PttTranslationPhase.Failed,
-                "消息服务不可用",
+                errorResourceId = R.string.chat_voice_transcribe_failed,
             )
             return false
         }
@@ -2756,7 +2843,7 @@ class ChatDetailViewModel : ViewModel() {
                     message.msgId,
                     requestToken,
                     PttTranslationPhase.Failed,
-                    "转换超时，可重新尝试",
+                    errorResourceId = R.string.chat_voice_transcribe_failed,
                 )
             }
         }, PTT_TRANSLATION_TIMEOUT_MS)
@@ -2833,9 +2920,13 @@ class ChatDetailViewModel : ViewModel() {
         messageId: Long,
         phase: PttTranslationPhase,
         error: String? = null,
+        errorResourceId: Int? = null,
     ) {
+        val suppliedError = error?.takeIf(String::isNotBlank)
+        if (errorResourceId == null || suppliedError != null) pttTranslationErrorResourceIds.remove(messageId)
+        else pttTranslationErrorResourceIds[messageId] = errorResourceId
         val states = _pttTranslationStates.value.toMutableMap()
-        states[messageId] = PttTranslationState(messageId, phase, error)
+        states[messageId] = PttTranslationState(messageId, phase, suppliedError ?: errorResourceId?.let(::uiString))
         _pttTranslationStates.value = states
     }
 
@@ -2844,9 +2935,10 @@ class ChatDetailViewModel : ViewModel() {
         requestToken: Long,
         phase: PttTranslationPhase,
         error: String? = null,
+        errorResourceId: Int? = null,
     ) {
         if (!pttTranslationRequests.remove(messageId, requestToken)) return
-        setPttTranslationState(messageId, phase, error)
+        setPttTranslationState(messageId, phase, error, errorResourceId)
     }
 
     fun loadForwardDetail(forward: MessageContent.Forward) {
@@ -2855,12 +2947,20 @@ class ChatDetailViewModel : ViewModel() {
         val expectedContact = contact
         if (expectedContact == null) {
             previousReadyState?.let(forwardDetailBackStack::addLast)
-            _forwardDetailState.value = ForwardDetailState.Error(forward.title, "聊天记录暂不可用")
+            _forwardDetailState.value = ForwardDetailState.Error(
+                forward.title,
+                "聊天记录暂不可用",
+                R.string.chat_forward_error_unavailable,
+            )
             return
         }
         if (forward.rootMessageId <= 0L || forward.rawMessageId <= 0L) {
             previousReadyState?.let(forwardDetailBackStack::addLast)
-            _forwardDetailState.value = ForwardDetailState.Error(forward.title, "聊天记录标识无效")
+            _forwardDetailState.value = ForwardDetailState.Error(
+                forward.title,
+                "聊天记录标识无效",
+                R.string.chat_forward_error_invalid_id,
+            )
             return
         }
 
@@ -2880,6 +2980,7 @@ class ChatDetailViewModel : ViewModel() {
                 _forwardDetailState.value = ForwardDetailState.Error(
                     forward.title,
                     errMsg?.takeIf { it.isNotBlank() } ?: "聊天记录暂不可用",
+                    if (errMsg.isNullOrBlank()) R.string.chat_forward_error_unavailable else null,
                 )
                 return@loadForwardDetail
             }
@@ -2887,10 +2988,14 @@ class ChatDetailViewModel : ViewModel() {
                 .sortedWith(compareBy<MsgRecord> { it.msgTime }.thenBy { it.msgSeq }
                     .thenBy { it.clientSeq })
                 .map { record -> toUiMsg(record, forward.rootMessageId) }
-            _forwardDetailState.value = ForwardDetailState.Ready(forward.title, detailMessages)
+            _forwardDetailState.value = ForwardDetailState.Ready(forward.title, detailMessages, records)
         }
         if (!requested && forwardDetailRequest.get() == requestId) {
-            _forwardDetailState.value = ForwardDetailState.Error(forward.title, "聊天记录暂不可用")
+            _forwardDetailState.value = ForwardDetailState.Error(
+                forward.title,
+                "聊天记录暂不可用",
+                R.string.chat_forward_error_unavailable,
+            )
         }
     }
 
@@ -2916,7 +3021,7 @@ class ChatDetailViewModel : ViewModel() {
             _replySourceState.value = ReplySourceState.Error(
                 reply.targetMessageId,
                 reply.targetSequence,
-                "原消息暂不可用",
+                uiString(R.string.chat_reply_source_unavailable),
             )
             return
         }
@@ -2924,7 +3029,7 @@ class ChatDetailViewModel : ViewModel() {
             _replySourceState.value = ReplySourceState.Error(
                 reply.targetMessageId,
                 reply.targetSequence,
-                "原消息标识无效",
+                uiString(R.string.chat_reply_source_invalid_id),
             )
             return
         }
@@ -2937,7 +3042,7 @@ class ChatDetailViewModel : ViewModel() {
                 _replySourceState.value = ReplySourceState.Error(
                     reply.targetMessageId,
                     reply.targetSequence,
-                    "原消息加载超时",
+                    uiString(R.string.chat_reply_source_timeout),
                 )
             }
         }, REPLY_SOURCE_TIMEOUT_MS)
@@ -2961,7 +3066,7 @@ class ChatDetailViewModel : ViewModel() {
                 _replySourceState.value = ReplySourceState.Error(
                     reply.targetMessageId,
                     reply.targetSequence,
-                    errMsg?.takeIf { it.isNotBlank() } ?: "未找到原消息",
+                    errMsg?.takeIf { it.isNotBlank() } ?: uiString(R.string.chat_reply_source_not_found),
                 )
             }
         }
@@ -2970,7 +3075,7 @@ class ChatDetailViewModel : ViewModel() {
             _replySourceState.value = ReplySourceState.Error(
                 reply.targetMessageId,
                 reply.targetSequence,
-                "消息服务不可用",
+                uiString(R.string.chat_status_msg_service_unavailable),
             )
         }
     }
@@ -2978,7 +3083,7 @@ class ChatDetailViewModel : ViewModel() {
     fun recallMessage(msgId: Long) {
         val c = contact ?: return
         if (!chatRepository.isConnected()) {
-            _statusText.value = "消息服务不可用"
+            setStatus(UiText.StringResource(R.string.chat_status_msg_service_unavailable))
             return
         }
         chatRepository.recallMessage(c, msgId) { code, errMsg ->
@@ -2987,7 +3092,7 @@ class ChatDetailViewModel : ViewModel() {
                 synchronized(messageLock) { msgList.removeAll { it.msgId == msgId } }
                 emitMessages()
             } else {
-                _statusText.value = "撤回失败: ${errMsg ?: "未知错误"}"
+                setStatus(UiText.StringResource(R.string.chat_status_recall_failed, errMsg ?: ""))
             }
         }
     }
@@ -2999,7 +3104,7 @@ class ChatDetailViewModel : ViewModel() {
     fun deleteMessages(msgIds: List<Long>) {
         val c = contact ?: return
         if (!chatRepository.isConnected()) {
-            _statusText.value = "消息服务不可用"
+            setStatus(UiText.StringResource(R.string.chat_status_msg_service_unavailable))
             return
         }
         val idSet = msgIds.toHashSet()
@@ -3009,7 +3114,7 @@ class ChatDetailViewModel : ViewModel() {
                 synchronized(messageLock) { msgList.removeAll { it.msgId in idSet } }
                 emitMessages()
             } else {
-                _statusText.value = "删除失败: ${errMsg ?: "未知错误"}"
+                setStatus(UiText.StringResource(R.string.chat_status_delete_failed, errMsg ?: ""))
             }
         }
     }
@@ -3017,13 +3122,13 @@ class ChatDetailViewModel : ViewModel() {
     fun resendMessage(msgId: Long) {
         val c = contact ?: return
         if (!chatRepository.isConnected()) {
-            _statusText.value = "消息服务不可用"
+            setStatus(UiText.StringResource(R.string.chat_status_msg_service_unavailable))
             return
         }
         chatRepository.resendMessage(c, msgId) { code, errMsg ->
             Log.d(TAG, "resendMessage: code=$code, errMsg=$errMsg")
             if (code != 0) {
-                _statusText.value = "重发失败: ${errMsg ?: "未知错误"}"
+                setStatus(UiText.StringResource(R.string.chat_status_resend_failed, errMsg ?: ""))
             }
         }
     }
@@ -3038,15 +3143,15 @@ class ChatDetailViewModel : ViewModel() {
         messages: List<UiMsg>,
     ) {
         if (!chatRepository.isConnected()) {
-            _statusText.value = "消息服务不可用"
+            setStatus(UiText.StringResource(R.string.chat_status_msg_service_unavailable))
             return
         }
         if (messages.isEmpty()) {
-            _statusText.value = "没有可转发的消息"
+            setStatus(UiText.StringResource(R.string.chat_status_no_forward_messages))
             return
         }
         val target = Contact(targetChatType, targetPeerUid, "")
-        _statusText.value = if (messages.size == 1) "正在转发" else "正在转发 ${messages.size} 条消息"
+        setStatus(if (messages.size == 1) UiText.StringResource(R.string.chat_status_forwarding_single) else UiText.StringResource(R.string.chat_status_forwarding_count, messages.size))
         Thread {
             val prepared = messages.mapNotNull { message ->
                 rebuildElementsForForward(message)
@@ -3055,7 +3160,7 @@ class ChatDetailViewModel : ViewModel() {
             }
             val skippedCount = messages.size - prepared.size
             if (prepared.isEmpty()) {
-                _statusText.value = "没有可转发的已缓存内容"
+                setStatus(UiText.StringResource(R.string.chat_status_no_forward_cached_media))
                 return@Thread
             }
 
@@ -3068,24 +3173,23 @@ class ChatDetailViewModel : ViewModel() {
                 if (completedCount.incrementAndGet() != prepared.size) return
                 val succeeded = successCount.get()
                 val failed = failureCount.get()
-                _statusText.value = when {
+                val forwardStatus = when {
                     failed == 0 && skippedCount == 0 -> {
-                        if (succeeded == 1) "已转发" else "已转发 $succeeded 条消息"
+                        if (succeeded == 1) UiText.StringResource(R.string.chat_status_forward_done_single)
+                        else UiText.StringResource(R.string.chat_status_forward_done_count, succeeded)
                     }
 
                     succeeded > 0 -> {
-                        buildString {
-                            append("已转发 $succeeded 条")
-                            if (failed > 0) append("，$failed 条失败")
-                            if (skippedCount > 0) append("，$skippedCount 条内容不可用")
-                        }
+                        UiText.StringResource(R.string.chat_status_forward_partial, succeeded, failed, skippedCount)
                     }
 
                     else -> {
-                        lastFailure.get()?.let { "转发失败：$it" }
-                            ?: "转发失败"
+                        val failDetail = lastFailure.get()
+                        if (failDetail != null) UiText.StringResource(R.string.chat_status_send_failed, failDetail)
+                        else UiText.StringResource(R.string.chat_msg_status_failed)
                     }
                 }
+                setStatus(forwardStatus)
             }
             prepared.forEach { (_, elements) ->
                 val callbackReported = AtomicBoolean(false)
@@ -3102,7 +3206,7 @@ class ChatDetailViewModel : ViewModel() {
                     Log.d(TAG, "forwardMessage: code=$code, errMsg=$errMsg")
                     complete(code == 0, errMsg)
                 }
-                if (!sent) complete(false, "消息服务不可用")
+                if (!sent) complete(false)
             }
         }.apply { isDaemon = true; start() }
     }
@@ -3213,7 +3317,7 @@ class ChatDetailViewModel : ViewModel() {
             .mapNotNull { message ->
                 message.text.takeIf { it.isNotBlank() }?.let { text ->
                     val sender = message.senderNick.ifBlank {
-                        if (message.isSelf) "我" else "对方"
+                        uiString(if (message.isSelf) R.string.chat_copy_sender_me else R.string.chat_copy_sender_other)
                     }
                     "$sender: $text"
                 }
@@ -3224,7 +3328,7 @@ class ChatDetailViewModel : ViewModel() {
     fun prepareBatchForward(): Boolean {
         val selected = selectedMessages()
         if (selected.isEmpty()) {
-            _statusText.value = "没有可转发的消息"
+            setStatus(UiText.StringResource(R.string.chat_status_no_forward_messages))
             return false
         }
         _pendingForwardMessages.value = selected
@@ -3271,11 +3375,11 @@ class ChatDetailViewModel : ViewModel() {
         }
         val c = contact
         if (c == null) {
-            failEditedSend(newText, "当前会话不可用")
+            failEditedSend(newText, uiString(R.string.chat_status_chat_unavailable))
             return
         }
         if (!chatRepository.isConnected()) {
-            failEditedSend(newText, "消息服务不可用")
+            failEditedSend(newText, uiString(R.string.chat_status_msg_service_unavailable))
             return
         }
         _editingText.value = newText
@@ -3283,14 +3387,14 @@ class ChatDetailViewModel : ViewModel() {
         val recallStarted = chatRepository.recallMessage(c, editId) { code, errMsg ->
             Log.d(TAG, "editRecall: code=$code, errMsg=$errMsg")
             if (code != 0) {
-                failEditedSend(newText, "撤回失败：${errMsg ?: "未知错误"}")
+                failEditedSend(newText, errMsg ?: uiString(R.string.common_unknown_error))
                 return@recallMessage
             }
             synchronized(messageLock) { msgList.removeAll { it.msgId == editId } }
             emitMessages()
             sendEditedReplacement(c, newText)
         }
-        if (!recallStarted) failEditedSend(newText, "消息服务不可用")
+        if (!recallStarted) failEditedSend(newText, uiString(R.string.chat_status_msg_service_unavailable))
     }
 
     private fun sendEditedReplacement(contact: Contact, text: String) {
@@ -3309,7 +3413,7 @@ class ChatDetailViewModel : ViewModel() {
         val sent = chatRepository.sendMessage(contact, elements) { code, errMsg ->
             Log.d(TAG, "sendEditedReplacement: code=$code, errMsg=$errMsg")
             if (code != 0) {
-                failEditedSend(text, "发送失败：${errMsg ?: "未知错误"}")
+                failEditedSend(text, errMsg ?: uiString(R.string.common_unknown_error))
                 return@sendMessage
             }
             val record = MsgRecord().apply {
@@ -3326,15 +3430,15 @@ class ChatDetailViewModel : ViewModel() {
                 field.set(record, elements)
             }
             RecentMessageStore.put(peerId, record)
-            _statusText.value = ""
+            clearStatus()
             _editSendState.value = EditSendState.Succeeded
         }
-        if (!sent) failEditedSend(text, "消息服务不可用")
+        if (!sent) failEditedSend(text, uiString(R.string.chat_status_msg_service_unavailable))
     }
 
     private fun failEditedSend(text: String, message: String) {
         _editingText.value = text
-        _statusText.value = "编辑失败：$message"
+        setStatus(UiText.StringResource(R.string.chat_status_edit_failed, message))
         _editSendState.value = EditSendState.Failed(message)
     }
 

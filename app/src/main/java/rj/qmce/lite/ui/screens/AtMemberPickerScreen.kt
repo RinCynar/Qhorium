@@ -11,8 +11,10 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import rj.qmce.lite.R
 import androidx.wear.compose.foundation.lazy.TransformingLazyColumn
 import androidx.wear.compose.foundation.lazy.rememberTransformingLazyColumnState
 import androidx.wear.compose.material3.Button
@@ -77,7 +79,7 @@ fun AtMemberPickerScreen(
                     decorationBox = { inner ->
                         if (query.isBlank()) {
                             Text(
-                                "搜索昵称、群名片、QQ号或 UID",
+                                stringResource(R.string.chat_members_search_hint),
                                 style = MaterialTheme.typography.bodySmall,
                                 color = scheme.outline,
                             )
@@ -89,14 +91,14 @@ fun AtMemberPickerScreen(
             when {
                 members.isEmpty() -> item(key = "at-member-unavailable") {
                     AtMemberPickerHint(
-                        text = errorMessage ?: "暂无可用群成员",
+                        text = errorMessage ?: stringResource(R.string.at_member_no_members),
                         transformationSpec = transformationSpec,
                     )
                 }
 
                 visibleMembers.isEmpty() -> item(key = "at-member-empty") {
                     AtMemberPickerHint(
-                        text = "没有匹配成员",
+                        text = stringResource(R.string.chat_members_no_match),
                         transformationSpec = transformationSpec,
                     )
                 }

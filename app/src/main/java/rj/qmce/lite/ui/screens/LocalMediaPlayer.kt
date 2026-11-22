@@ -35,8 +35,10 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
+import rj.qmce.lite.R
 import androidx.wear.compose.foundation.lazy.TransformingLazyColumn
 import androidx.wear.compose.foundation.lazy.rememberTransformingLazyColumnState
 import androidx.wear.compose.foundation.pager.HorizontalPager
@@ -101,10 +103,14 @@ private fun VideoPlayerScreen(
     onDismiss: () -> Unit,
 ) {
     BackHandler(onBack = onDismiss)
-    val context = LocalContext.current
+    val localContext = LocalContext.current
     val scope = rememberCoroutineScope()
     val saver = remember { MediaStoreSaver() }
-    var saveLabel by remember(sourceKey) { mutableStateOf("保存") }
+    val defaultSaveLabel = stringResource(R.string.common_save)
+    val savingLabel = stringResource(R.string.common_saving)
+    val savedLabel = stringResource(R.string.common_saved)
+    val saveFailedLabel = stringResource(R.string.common_save_failed)
+    var saveLabel by remember(sourceKey, defaultSaveLabel) { mutableStateOf(defaultSaveLabel) }
     val pagerState = rememberPagerState(pageCount = { 2 })
     val userScrollEnabled = pagerState.currentPage > 0
 
@@ -125,7 +131,7 @@ private fun VideoPlayerScreen(
                         Column(horizontalAlignment = Alignment.CenterHorizontally) {
                             CircularProgressIndicator(modifier = Modifier.size(30.dp))
                             Text(
-                                "正在缓存视频…",
+                                stringResource(R.string.local_media_caching_video),
                                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                                 style = MaterialTheme.typography.bodySmall,
                                 modifier = Modifier.padding(top = 10.dp),
@@ -151,24 +157,24 @@ private fun VideoPlayerScreen(
                 canShare = localFile?.isFile == true,
                 onSave = {
                     val file = localFile ?: return@VideoActionsPage
-                    if (saveLabel == "正在保存…") return@VideoActionsPage
+                    if (saveLabel == savingLabel) return@VideoActionsPage
                     scope.launch {
-                        saveLabel = "正在保存…"
+                        saveLabel = savingLabel
                         val result = withContext(Dispatchers.IO) {
-                            saver.saveVideo(context, file.absolutePath)
+                            saver.saveVideo(localContext, file.absolutePath)
                         }
                         saveLabel = result.fold(
-                            onSuccess = { "已保存" },
-                            onFailure = { "保存失败" },
+                            onSuccess = { savedLabel },
+                            onFailure = { saveFailedLabel },
                         )
                     }
                 },
                 onShare = {
                     val file = localFile
                     if (file == null || !file.isFile) {
-                        Toast.makeText(context, "视频尚未缓存", Toast.LENGTH_SHORT).show()
+                        Toast.makeText(localContext, R.string.local_media_video_not_cached, Toast.LENGTH_SHORT).show()
                     } else {
-                        shareLocalMedia(context, file)
+                        shareLocalMedia(localContext, file)
                     }
                 },
             )
@@ -184,6 +190,7 @@ private fun VideoPlayerPage(
     onDismiss: () -> Unit,
     onOpenMenu: () -> Unit,
 ) {
+    val playerContext = LocalContext.current
     var player by remember(sourceKey) { mutableStateOf<MediaPlayer?>(null) }
     var prepared by remember(sourceKey) { mutableStateOf(false) }
     var playing by remember(sourceKey) { mutableStateOf(false) }
@@ -221,12 +228,12 @@ private fun VideoPlayerPage(
                 currentMs = 0
             }
             mediaPlayer.setOnErrorListener { _, _, _ ->
-                error = "视频暂不支持播放"
+                error = playerContext.getString(R.string.local_media_video_unsupported)
                 playing = false
                 true
             }
             mediaPlayer.prepareAsync()
-        }.onFailure { error = "视频暂不支持播放" }
+        }.onFailure { error = playerContext.getString(R.string.local_media_video_unsupported) }
         onDispose {
             player = null
             runCatching { mediaPlayer.release() }
@@ -318,7 +325,7 @@ private fun VideoPlayerPage(
                 contentColor = MaterialTheme.colorScheme.onSurface,
             ),
         ) {
-            Icon(Icons.Default.MoreHoriz, contentDescription = "菜单")
+            Icon(Icons.Default.MoreHoriz, contentDescription = stringResource(R.string.common_menu))
         }
         Column(
             modifier = Modifier
@@ -358,7 +365,7 @@ private fun VideoPlayerPage(
                 ) {
                     Icon(
                         if (playing) Icons.Default.Pause else Icons.Default.PlayArrow,
-                        contentDescription = if (playing) "暂停" else "播放",
+                        contentDescription = if (playing) stringResource(R.string.common_pause) else stringResource(R.string.common_play),
                     )
                 }
                 Text(
@@ -393,7 +400,7 @@ private fun VideoActionsPage(
         ) {
             item(key = "video-actions-header") {
                 QmceListHeader(
-                    text = title.ifBlank { "视频" },
+                    text = title.ifBlank { stringResource(R.string.local_media_video_default_title) },
                     modifier = Modifier.transformedHeight(this, transformationSpec),
                     transformation = SurfaceTransformation(transformationSpec),
                 )
@@ -422,7 +429,7 @@ private fun VideoActionsPage(
                     transformation = SurfaceTransformation(transformationSpec),
                     colors = ButtonDefaults.filledTonalButtonColors(),
                     icon = { Icon(Icons.Default.Share, contentDescription = null) },
-                ) { Text("分享") }
+                ) { Text(stringResource(R.string.common_share)) }
             }
         }
     }

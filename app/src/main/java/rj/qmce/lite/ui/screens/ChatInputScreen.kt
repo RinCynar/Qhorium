@@ -50,6 +50,7 @@ import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.SpanStyle
@@ -86,6 +87,7 @@ import androidx.wear.compose.material3.TextButton
 import androidx.wear.compose.material3.TextButtonDefaults
 import androidx.wear.compose.material3.lazy.rememberTransformationSpec
 import androidx.wear.compose.material3.lazy.transformedHeight
+import rj.qmce.lite.R
 import rj.qmce.lite.data.chat.AtMention
 import rj.qmce.lite.data.chat.DraftStore
 import rj.qmce.lite.data.chat.GroupMemberRepository
@@ -138,6 +140,7 @@ fun ChatInputScreen(
     onBack: () -> Unit
 ) {
     val context = LocalContext.current
+    vm.setUiContext(context)
     val isEditing = editingText.isNotBlank()
     val initialText = if (isEditing) editingText else DraftStore.load(context, peerUid, chatType)
     var textFieldValue by remember(peerUid, chatType, isEditing) {
@@ -206,7 +209,7 @@ fun ChatInputScreen(
 
     fun addAtMention(uid: String, displayName: String) {
         if (uid.isBlank()) {
-            pickerNotice = "该成员缺少 UID，无法发送 @"
+            pickerNotice = context.getString(R.string.chat_input_notice_missing_uid)
             return
         }
         val cursor = textFieldValue.selection.end
@@ -257,13 +260,13 @@ fun ChatInputScreen(
                 onBack()
             }
 
-            is ChatDetailViewModel.EditSendState.Failed -> pickerNotice = "编辑失败：${state.message}"
+            is ChatDetailViewModel.EditSendState.Failed -> pickerNotice = context.getString(R.string.chat_input_notice_edit_failed, state.message)
             else -> Unit
         }
     }
 
     BackHandler(enabled = isEditSending) {
-        pickerNotice = "正在保存修改"
+        pickerNotice = context.getString(R.string.chat_input_notice_saving_changes)
     }
 
     // Auto-save draft on text changes (only when not editing)
@@ -280,7 +283,7 @@ fun ChatInputScreen(
             showImagePicker = true
             pickerNotice = null
         } else {
-            pickerNotice = "未获得图片访问权限"
+            pickerNotice = context.getString(R.string.chat_input_notice_no_image_perm)
         }
     }
 
@@ -291,7 +294,7 @@ fun ChatInputScreen(
             showVideoPicker = true
             pickerNotice = null
         } else {
-            pickerNotice = "未获得视频访问权限"
+            pickerNotice = context.getString(R.string.chat_input_notice_no_video_perm)
         }
     }
 
@@ -331,7 +334,7 @@ fun ChatInputScreen(
         }.onFailure {
             pendingPhotoUri = null
             pendingVideoUri = null
-            pickerNotice = "相机不可用"
+            pickerNotice = context.getString(R.string.chat_input_notice_camera_unavailable)
         }
     }
 
@@ -343,7 +346,7 @@ fun ChatInputScreen(
         if (granted && action != null) {
             startCamera(action)
         } else if (!granted) {
-            pickerNotice = "需要相机权限"
+            pickerNotice = context.getString(R.string.chat_input_notice_camera_perm_required)
         }
     }
 
@@ -554,7 +557,7 @@ fun ChatInputScreen(
                 enabled = canSend && !isEditSending,
                 buttonSize = EdgeButtonSize.Medium,
             ) {
-                Icon(Icons.AutoMirrored.Filled.Send, contentDescription = "发送")
+                Icon(Icons.AutoMirrored.Filled.Send, contentDescription = stringResource(R.string.common_send))
             }
         },
         edgeButtonSpacing = LocalQmceAdaptive.current.edgeButtonSpacing
@@ -582,7 +585,7 @@ fun ChatInputScreen(
                             },
                             enabled = !isEditSending,
                         ) {
-                            Text("取消", color = scheme.onPrimaryContainer)
+                            Text(stringResource(R.string.common_cancel), color = scheme.onPrimaryContainer)
                         }
                     }
                 }
@@ -603,12 +606,12 @@ fun ChatInputScreen(
                             verticalAlignment = Alignment.CenterVertically,
                         ) {
                             Text(
-                                text = "回复 ${target.senderName}",
+                                text = stringResource(R.string.chat_input_reply_target, target.senderName),
                                 style = MaterialTheme.typography.labelMedium,
                                 color = scheme.onPrimaryContainer,
                             )
                             TextButton(onClick = { activeReplyTarget = null }) {
-                                Text("取消", color = scheme.onPrimaryContainer)
+                                Text(stringResource(R.string.common_cancel), color = scheme.onPrimaryContainer)
                             }
                         }
                         Text(
@@ -680,6 +683,7 @@ fun ChatInputScreen(
                     minLines = 2,
                     maxLines = 4,
                     visualTransformation = imgMarkerTransformation(
+                        context = context,
                         imageCount = imageSlots.size,
                         atMentions = atSlots,
                         faceCount = faceSlots.size,
@@ -688,7 +692,7 @@ fun ChatInputScreen(
                     decorationBox = { innerTextField ->
                         if (textFieldValue.text.isEmpty()) {
                             Text(
-                                "输入消息",
+                                stringResource(R.string.chat_input_hint),
                                 style = MaterialTheme.typography.bodySmall,
                                 color = scheme.outline,
                             )
@@ -714,7 +718,7 @@ fun ChatInputScreen(
                             modifier = Modifier.size(ButtonDefaults.LargeIconSize),
                         )
                     },
-                ) { Text("更多") }
+                ) { Text(stringResource(R.string.chat_input_more)) }
             }
         }
     }
@@ -752,8 +756,8 @@ private fun ChatInputToolsScreen(
                 ) { reportTarget ->
                     ChatInputToolButton(
                         icon = Icons.Default.EmojiEmotions,
-                        label = "表情",
-                        description = "插入常用表情",
+                        label = stringResource(R.string.chat_input_menu_face),
+                        description = stringResource(R.string.chat_input_menu_face_desc),
                         onClick = {
                             OfficialReportBridge.reportElementClick(
                                 target = reportTarget,
@@ -778,8 +782,8 @@ private fun ChatInputToolsScreen(
                 ) { reportTarget ->
                     ChatInputToolButton(
                         icon = Icons.Default.Image,
-                        label = "图片",
-                        description = "从本地图片库选择",
+                        label = stringResource(R.string.chat_input_menu_image),
+                        description = stringResource(R.string.chat_input_menu_image_desc),
                         onClick = {
                             OfficialReportBridge.reportElementClick(
                                 target = reportTarget,
@@ -805,8 +809,8 @@ private fun ChatInputToolsScreen(
                 ) { reportTarget ->
                     ChatInputToolButton(
                         icon = Icons.Default.PhotoCamera,
-                        label = "拍照",
-                        description = "拍摄后插入到消息中",
+                        label = stringResource(R.string.chat_input_menu_photo),
+                        description = stringResource(R.string.chat_input_menu_photo_desc),
                         onClick = {
                             OfficialReportBridge.reportElementClick(
                                 target = reportTarget,
@@ -823,8 +827,8 @@ private fun ChatInputToolsScreen(
             item(key = "video") {
                 ChatInputToolButton(
                     icon = Icons.Default.VideoLibrary,
-                    label = "视频",
-                    description = "从本地选择或直接拍摄",
+                    label = stringResource(R.string.chat_input_menu_video),
+                    description = stringResource(R.string.chat_input_menu_video_desc),
                     onClick = { showVideoActions = !showVideoActions },
                     modifier = Modifier.transformedHeight(this, transformationSpec),
                     transformation = SurfaceTransformation(transformationSpec),
@@ -834,8 +838,8 @@ private fun ChatInputToolsScreen(
                 item(key = "video-library") {
                     ChatInputToolButton(
                         icon = Icons.Default.VideoLibrary,
-                        label = "选择本地视频",
-                        description = "浏览系统媒体库",
+                        label = stringResource(R.string.chat_input_menu_local_video),
+                        description = stringResource(R.string.chat_input_menu_local_video_desc),
                         onClick = onSelectVideo,
                         modifier = Modifier.transformedHeight(this, transformationSpec),
                         transformation = SurfaceTransformation(transformationSpec),
@@ -844,8 +848,8 @@ private fun ChatInputToolsScreen(
                 item(key = "video-capture") {
                     ChatInputToolButton(
                         icon = Icons.Default.PhotoCamera,
-                        label = "拍摄视频",
-                        description = "使用系统相机拍摄",
+                        label = stringResource(R.string.chat_input_menu_record_video),
+                        description = stringResource(R.string.chat_input_menu_record_video_desc),
                         onClick = onCaptureVideo,
                         modifier = Modifier.transformedHeight(this, transformationSpec),
                         transformation = SurfaceTransformation(transformationSpec),
@@ -862,8 +866,8 @@ private fun ChatInputToolsScreen(
                 ) { reportTarget ->
                     ChatInputToolButton(
                         icon = Icons.Default.Mic,
-                        label = "语音",
-                        description = "按住录制语音消息",
+                        label = stringResource(R.string.chat_input_menu_voice),
+                        description = stringResource(R.string.chat_input_menu_voice_desc),
                         onClick = {
                             OfficialReportBridge.reportElementClick(
                                 target = reportTarget,
@@ -880,8 +884,8 @@ private fun ChatInputToolsScreen(
                 item(key = "mention") {
                     ChatInputToolButton(
                         icon = Icons.Default.AlternateEmail,
-                        label = "@成员",
-                        description = "从群成员中选择",
+                        label = stringResource(R.string.chat_input_menu_at),
+                        description = stringResource(R.string.chat_input_menu_at_desc),
                         onClick = onSelectMember,
                         modifier = Modifier.transformedHeight(this, transformationSpec),
                         transformation = SurfaceTransformation(transformationSpec),
@@ -930,7 +934,7 @@ fun EmotionPickerScreen(
             ) {
                 item(key = "system-face-heading") {
                     ListHeader(modifier = Modifier.transformedHeight(this, transformationSpec)) {
-                        Text("系统表情")
+                        Text(stringResource(R.string.chat_input_system_face_title))
                     }
                 }
                 systemFaces.chunked(4).forEachIndexed { rowIndex, row ->
@@ -1062,7 +1066,7 @@ private fun createCaptureUri(
     extension: String,
 ): Uri {
     val directory = File(context.cacheDir, "shared-media")
-    check(directory.exists() || directory.mkdirs()) { "无法创建相机临时目录" }
+    check(directory.exists() || directory.mkdirs()) { context.getString(R.string.chat_input_error_create_camera_dir) }
     val file = File(directory, "qmce_${prefix}_${System.currentTimeMillis()}.$extension")
     return FileProvider.getUriForFile(
         context,
@@ -1160,6 +1164,7 @@ private fun hasVideoGalleryAccess(context: android.content.Context): Boolean = w
 
 /** VisualTransformation：将图片和 @ 标记显示为可读 token，偏移映射保证光标正确。 */
 private fun imgMarkerTransformation(
+    context: android.content.Context,
     imageCount: Int,
     atMentions: List<AtMention>,
     faceCount: Int,
@@ -1170,13 +1175,16 @@ private fun imgMarkerTransformation(
         val display = AnnotatedString.Builder()
         // origOffsets[i] = 原文本中对应 display 第 i 个字符的位置
         val origOffsets = mutableListOf<Int>()
+        val tokenImage = context.getString(R.string.chat_input_token_image)
+        val tokenMember = context.getString(R.string.chat_input_token_member)
+        val tokenFace = context.getString(R.string.chat_input_token_face)
 
         var slotIdx = 0
         var atIdx = 0
         var faceIdx = 0
         for (i in text.indices) {
             if (text[i] == IMG_MARKER) {
-                val label = if (imageCount > 1) "[图片${slotIdx + 1}]" else "[图片]"
+                val label = if (imageCount > 1) context.getString(R.string.chat_input_token_image_n, slotIdx + 1) else tokenImage
                 display.withStyle(SpanStyle(color = highlightColor, fontWeight = FontWeight.Bold)) {
                     append(label)
                 }
@@ -1184,14 +1192,14 @@ private fun imgMarkerTransformation(
                 repeat(label.length) { origOffsets.add(i) }
                 slotIdx++
             } else if (text[i] == AT_MARKER) {
-                val label = "@${atMentions.getOrNull(atIdx)?.nick ?: "成员"}"
+                val label = "@${atMentions.getOrNull(atIdx)?.nick ?: tokenMember}"
                 display.withStyle(SpanStyle(color = highlightColor, fontWeight = FontWeight.Bold)) {
                     append(label)
                 }
                 repeat(label.length) { origOffsets.add(i) }
                 atIdx++
             } else if (text[i] == FACE_MARKER) {
-                val label = if (faceCount > 1) "[表情${faceIdx + 1}]" else "[表情]"
+                val label = if (faceCount > 1) context.getString(R.string.chat_input_token_face_n, faceIdx + 1) else tokenFace
                 display.withStyle(SpanStyle(color = highlightColor, fontWeight = FontWeight.Bold)) {
                     append(label)
                 }

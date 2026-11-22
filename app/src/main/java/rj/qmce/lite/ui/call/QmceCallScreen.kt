@@ -54,6 +54,8 @@ import androidx.wear.compose.material3.MaterialTheme
 import androidx.wear.compose.material3.Text
 import com.tencent.av.opengl.ui.GLRootView
 import kotlinx.coroutines.delay
+import androidx.compose.ui.res.stringResource
+import rj.qmce.lite.R
 import rj.qmce.lite.data.call.CallMode
 import rj.qmce.lite.data.call.CallPhase
 import rj.qmce.lite.data.call.CallUiState
@@ -184,7 +186,7 @@ private fun CallIdentity(state: CallUiState) {
             Spacer(Modifier.height(8.dp))
         }
         Text(
-            text = peer?.name ?: "QQ 通话",
+            text = peer?.name ?: stringResource(R.string.call_title_default),
             color = MaterialTheme.colorScheme.onSurface,
             style = MaterialTheme.typography.titleMedium,
             fontWeight = FontWeight.SemiBold,
@@ -194,7 +196,7 @@ private fun CallIdentity(state: CallUiState) {
         )
         Spacer(Modifier.height(2.dp))
         Text(
-            text = if (state.mode == CallMode.Video) "视频通话" else "语音通话",
+            text = if (state.mode == CallMode.Video) stringResource(R.string.call_type_video) else stringResource(R.string.call_type_voice),
             color = MaterialTheme.colorScheme.onSurfaceVariant,
             style = MaterialTheme.typography.bodySmall,
             textAlign = TextAlign.Center,
@@ -229,7 +231,7 @@ private fun CallControls(
             ) { reportTarget ->
                 CallIconButton(
                     icon = Icons.Default.CallEnd,
-                    contentDescription = "拒绝",
+                    contentDescription = stringResource(R.string.call_action_reject),
                     buttonSize = 60.dp,
                     iconSize = 28.dp,
                     containerColor = MaterialTheme.colorScheme.errorContainer,
@@ -250,7 +252,7 @@ private fun CallControls(
             ) { reportTarget ->
                 CallIconButton(
                     icon = Icons.Default.Call,
-                    contentDescription = "接听",
+                    contentDescription = stringResource(R.string.call_action_accept),
                     containerColor = MaterialTheme.colorScheme.primaryContainer,
                     contentColor = MaterialTheme.colorScheme.onPrimaryContainer,
                     onClick = {
@@ -283,7 +285,7 @@ private fun CallControls(
             ) { reportTarget ->
                 CallIconButton(
                     icon = if (state.isMuted) Icons.Default.MicOff else Icons.Default.Mic,
-                    contentDescription = if (state.isMuted) "开麦" else "静音",
+                    contentDescription = if (state.isMuted) stringResource(R.string.call_action_unmute) else stringResource(R.string.call_action_mute),
                     onClick = {
                         OfficialReportBridge.reportElementClick(
                             target = reportTarget,
@@ -300,7 +302,7 @@ private fun CallControls(
                 ) { reportTarget ->
                     CallIconButton(
                         icon = if (state.hasLocalVideo) Icons.Default.Videocam else Icons.Default.VideocamOff,
-                        contentDescription = if (state.hasLocalVideo) "关视频" else "开视频",
+                        contentDescription = if (state.hasLocalVideo) stringResource(R.string.call_action_video_off) else stringResource(R.string.call_action_video_on),
                         onClick = {
                             OfficialReportBridge.reportElementClick(
                                 target = reportTarget,
@@ -312,7 +314,7 @@ private fun CallControls(
                 }
                 CallIconButton(
                     icon = Icons.Default.Cameraswitch,
-                    contentDescription = "翻转",
+                    contentDescription = stringResource(R.string.call_action_switch_camera),
                     onClick = QmceCallController::switchCamera,
                 )
             }
@@ -323,7 +325,7 @@ private fun CallControls(
         ) { reportTarget ->
             CallIconButton(
                 icon = Icons.Default.CallEnd,
-                contentDescription = if (state.phase == CallPhase.Ending) "挂断中" else "挂断",
+                contentDescription = if (state.phase == CallPhase.Ending) stringResource(R.string.call_action_hangup_in_progress) else stringResource(R.string.call_action_hangup),
                 buttonSize = 60.dp,
                 iconSize = 28.dp,
                 containerColor = MaterialTheme.colorScheme.errorContainer,
@@ -446,11 +448,11 @@ private fun callStatus(state: CallUiState): String {
     }
     return when (state.phase) {
         CallPhase.Idle -> ""
-        CallPhase.Outgoing -> if (state.mode == CallMode.Voice) "正在呼叫…" else "正在发起视频通话…"
-        CallPhase.Incoming -> if (state.mode == CallMode.Voice) "邀请你语音通话" else "邀请你视频通话"
-        CallPhase.Connecting -> "正在连接…"
+        CallPhase.Outgoing -> if (state.mode == CallMode.Voice) stringResource(R.string.call_phase_outgoing_voice) else stringResource(R.string.call_phase_outgoing_video)
+        CallPhase.Incoming -> if (state.mode == CallMode.Voice) stringResource(R.string.call_phase_incoming_voice) else stringResource(R.string.call_phase_incoming_video)
+        CallPhase.Connecting -> stringResource(R.string.call_phase_connecting)
         CallPhase.Active -> formatDuration(elapsed)
-        CallPhase.Ending -> "正在挂断…"
+        CallPhase.Ending -> stringResource(R.string.call_phase_ending)
         CallPhase.Ended -> state.endMessage.orEmpty()
     }
 }
