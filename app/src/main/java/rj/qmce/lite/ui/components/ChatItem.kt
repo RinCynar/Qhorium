@@ -17,6 +17,8 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Flag
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
+import androidx.compose.ui.res.stringResource
+import rj.qmce.lite.R
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -103,18 +105,25 @@ fun ChatItem(
         }
     }
 
-    val name = remember(contact.chatType, contact.peerName, contact.remark, contact.memberName, effectiveId) {
+    val unknownGroup = stringResource(R.string.chat_item_unknown_group)
+    val unknownPeer = stringResource(R.string.chat_item_unknown_peer)
+    val name = remember(contact.chatType, contact.peerName, contact.remark, contact.memberName, effectiveId, unknownGroup, unknownPeer) {
         if (isGroup) {
-            contact.peerName?.takeIf { it.isNotBlank() } ?: effectiveId.ifBlank { "未知群" }
+            contact.peerName?.takeIf { it.isNotBlank() } ?: effectiveId.ifBlank { unknownGroup }
         } else {
             contact.remark?.takeIf { it.isNotBlank() }
                 ?: contact.peerName?.takeIf { it.isNotBlank() }
                 ?: contact.memberName?.takeIf { it.isNotBlank() }
-                ?: effectiveId.ifBlank { "未知" }
+                ?: effectiveId.ifBlank { unknownPeer }
         }
     }
 
-    val preview = remember(contact.chatType, contact.abstractContent, contact.sendRemarkName, contact.sendMemberName, contact.sendNickName, contact.senderUin) {
+    val draftPrefix = stringResource(R.string.chat_item_prefix_draft)
+    val preview = remember(contact.chatType, contact.abstractContent, contact.draft, contact.sendRemarkName, contact.sendMemberName, contact.sendNickName, contact.senderUin, draftPrefix) {
+        val draft = contact.draft
+            ?.joinToString("") { it.content ?: it.customContent ?: it.mdSummary ?: it.fileName.orEmpty() }
+            ?.takeIf { it.isNotBlank() }
+        if (draft != null) return@remember "$draftPrefix $draft"
         val abstract = contact.abstractContent
             ?.joinToString("") { it.content ?: "" }
             ?.takeIf { it.isNotBlank() }
@@ -190,7 +199,7 @@ fun ChatItem(
                         contentAlignment = Alignment.Center,
                     ) {
                         Text(
-                            text = name.take(1).ifBlank { if (isGroup) "群" else "?" },
+                            text = name.take(1).ifBlank { if (isGroup) stringResource(R.string.chat_item_group_avatar_fallback) else "?" },
                             style = MaterialTheme.typography.titleMedium,
                             color = scheme.onSurfaceVariant,
                         )
@@ -236,7 +245,7 @@ fun ChatItem(
             ) {
                 if (contact.atType > 0) {
                     Text(
-                        text = "[有人@我] ",
+                        text = stringResource(R.string.chat_item_prefix_at_me) + " ",
                         color = scheme.error,
                         style = MaterialTheme.typography.bodySmall,
                         fontWeight = FontWeight.Bold,
@@ -244,7 +253,7 @@ fun ChatItem(
                     )
                 } else if (contact.specialCareFlag.toInt() == 1) {
                     Text(
-                        text = "[特别关心] ",
+                        text = stringResource(R.string.chat_item_prefix_special_care) + " ",
                         color = scheme.tertiary,
                         style = MaterialTheme.typography.bodySmall,
                         fontWeight = FontWeight.Bold,
@@ -276,7 +285,7 @@ fun ChatItem(
                 Spacer(modifier = Modifier.width(4.dp))
                 Icon(
                     Icons.Default.Flag,
-                    contentDescription = "置顶",
+                    contentDescription = stringResource(R.string.chat_item_pinned),
                     tint = scheme.primary,
                     modifier = Modifier.size(12.dp),
                 )

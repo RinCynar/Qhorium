@@ -26,6 +26,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.core.content.ContextCompat
 import androidx.lifecycle.viewmodel.compose.viewModel
@@ -41,6 +42,7 @@ import androidx.wear.compose.material3.Text
 import com.tencent.qqnt.kernel.nativeinterface.RecentContactInfo
 import kotlinx.coroutines.delay
 import mqq.app.AppRuntime
+import rj.qmce.lite.R
 import rj.qmce.lite.data.reporting.OfficialReportBridge
 import rj.qmce.lite.ui.components.ChatItem
 import rj.qmce.lite.ui.components.NetworkErrorBannerCard
@@ -48,6 +50,7 @@ import rj.qmce.lite.ui.wear.QmceEmptyOrErrorState
 import rj.qmce.lite.ui.wear.QmceLoadingState
 import rj.qmce.lite.ui.wear.QmceScreenScaffold
 import rj.qmce.lite.util.PerfTrace
+import rj.qmce.lite.viewmodel.ChatListStatusType
 import rj.qmce.lite.viewmodel.ChatListViewModel
 
 private const val KERNEL_INIT_ACTION = "com.tencent.mobileqq.action.ON_KERNEL_INIT_COMPLETE"
@@ -66,7 +69,7 @@ fun ChatListScreen(
     val context = LocalContext.current
     val contactsSnapshot by vm.contacts.collectAsState()
     val contacts = contactsSnapshot.contacts
-    val statusText by vm.statusText.collectAsState()
+    val statusState by vm.statusState.collectAsState()
     val listState = rememberScalingLazyListState()
     val reportUid = runCatching { runtime?.currentUid.orEmpty() }.getOrDefault("")
 
@@ -122,7 +125,7 @@ fun ChatListScreen(
     }
 
     val hasContacts = contacts.isNotEmpty()
-    val isNetworkError = statusText.contains("失败") || statusText.contains("不可用")
+    val isNetworkError = statusState.type == ChatListStatusType.Error
     Crossfade(
         targetState = hasContacts,
         animationSpec = tween(durationMillis = 200),
@@ -140,7 +143,7 @@ fun ChatListScreen(
                         if (isNetworkError) {
                             item(key = "network-error-banner") {
                                 NetworkErrorBannerCard(
-                                    message = "网络异常，点击重试",
+                                    message = stringResource(R.string.chat_list_network_error_banner),
                                     onRetry = onRetryKernel,
                                 )
                             }
@@ -165,7 +168,7 @@ fun ChatListScreen(
                                     ) {
                                         Icon(
                                             imageVector = Icons.Outlined.Notifications,
-                                            contentDescription = "通知",
+                                            contentDescription = stringResource(R.string.chat_list_cd_notifications),
                                             modifier = Modifier.size(24.dp),
                                         )
                                     }
@@ -209,24 +212,29 @@ fun ChatListScreen(
                 content = listBody,
             )
         } else {
-            when {
-                statusText.contains("失败") || statusText.contains("不可用") -> {
+            val statusMessage = if (statusState.countArg > 0) {
+                stringResource(statusState.messageRes, statusState.countArg)
+            } else {
+                stringResource(statusState.messageRes)
+            }
+            when (statusState.type) {
+                ChatListStatusType.Error -> {
                     QmceEmptyOrErrorState(
-                        message = statusText.ifBlank { "会话加载失败" },
-                        actionLabel = "重试",
+                        message = statusMessage.ifBlank { stringResource(R.string.chat_list_status_load_failed) },
+                        actionLabel = stringResource(R.string.common_retry),
                         onAction = onRetryKernel,
                         isError = true,
                     )
                 }
 
-                statusText.isBlank() || statusText.contains("加载") || statusText.contains("等待") || statusText.contains("同步") -> {
+                ChatListStatusType.Loading -> {
                     QmceLoadingState(message = "")
                 }
 
-                else -> {
+                ChatListStatusType.Empty, ChatListStatusType.Success -> {
                     QmceEmptyOrErrorState(
-                        message = statusText.ifBlank { "暂无会话" },
-                        actionLabel = "刷新",
+                        message = statusMessage.ifBlank { stringResource(R.string.chat_list_status_empty) },
+                        actionLabel = stringResource(R.string.common_refresh),
                         onAction = { vm.refreshContacts() },
                     )
                 }

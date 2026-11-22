@@ -16,6 +16,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.viewmodel.compose.viewModel
@@ -29,6 +30,7 @@ import androidx.wear.compose.material3.ButtonDefaults
 import androidx.wear.compose.material3.Icon
 import androidx.wear.compose.material3.ListHeaderDefaults
 import androidx.wear.compose.material3.MaterialTheme
+import rj.qmce.lite.R
 import rj.qmce.lite.ui.wear.QmceScreenScaffold
 import androidx.wear.compose.material3.SurfaceTransformation
 import androidx.wear.compose.material3.Text
@@ -129,7 +131,7 @@ private fun NotificationCenterMain(
         ) {
             item(key = "title") {
                 QmceListHeader(
-                    text = "通知中心",
+                    text = stringResource(R.string.notify_center_title),
                     modifier = Modifier
                         .transformedHeight(this, transformationSpec)
                         .minimumVerticalContentPadding(ListHeaderDefaults.minimumTopListContentPadding),
@@ -156,7 +158,7 @@ private fun NotificationCenterMain(
                         )
                     },
                 ) {
-                    Text("新朋友")
+                    Text(stringResource(R.string.notify_tab_new_friends))
                 }
             }
             item(key = "group-notices") {
@@ -179,7 +181,7 @@ private fun NotificationCenterMain(
                         )
                     },
                 ) {
-                    Text("群通知")
+                    Text(stringResource(R.string.notify_tab_group_notices))
                 }
             }
         }
@@ -193,18 +195,18 @@ private fun FriendRequestsScreen(
     onApprove: (UiFriendRequest, Boolean) -> Unit,
 ) {
     when {
-        state.loading -> QmceLoadingState(message = "加载新朋友...")
-        state.error != null -> QmceEmptyOrErrorState(
-            message = state.error,
+        state.loading -> QmceLoadingState(message = stringResource(R.string.notify_loading_friends))
+        state.error != null || state.errorRes != null -> QmceEmptyOrErrorState(
+            message = state.errorRes?.let { stringResource(it) } ?: state.error.orEmpty(),
             isError = true,
         )
         state.items.isEmpty() -> QmceEmptyOrErrorState(
-            message = "暂无新朋友请求",
+            message = stringResource(R.string.notify_empty_friends),
         )
         else -> NotifyListScaffold(
-            title = "新朋友",
+            title = stringResource(R.string.notify_tab_new_friends),
             onBack = onBack,
-            actionMessage = state.actionMessage,
+            actionMessage = state.actionMessageRes?.let { stringResource(it) } ?: state.actionMessage,
         ) { transformationSpec ->
             items(state.items, key = { "${it.uid}:${it.reqTime}" }) { item ->
                 FriendRequestItem(
@@ -226,18 +228,18 @@ private fun GroupNoticesScreen(
     onOperate: (UiGroupNotice, Boolean) -> Unit,
 ) {
     when {
-        state.loading -> QmceLoadingState(message = "加载群通知...")
-        state.error != null -> QmceEmptyOrErrorState(
-            message = state.error,
+        state.loading -> QmceLoadingState(message = stringResource(R.string.notify_loading_groups))
+        state.error != null || state.errorRes != null -> QmceEmptyOrErrorState(
+            message = state.errorRes?.let { stringResource(it) } ?: state.error.orEmpty(),
             isError = true,
         )
         state.items.isEmpty() -> QmceEmptyOrErrorState(
-            message = "暂无群通知",
+            message = stringResource(R.string.notify_empty_groups),
         )
         else -> NotifyListScaffold(
-            title = "群通知",
+            title = stringResource(R.string.notify_tab_group_notices),
             onBack = onBack,
-            actionMessage = state.actionMessage,
+            actionMessage = state.actionMessageRes?.let { stringResource(it) } ?: state.actionMessage,
         ) { transformationSpec ->
             items(state.items, key = { it.seq }) { item ->
                 GroupNoticeItem(
@@ -306,11 +308,14 @@ private fun FriendRequestItem(
     modifier: Modifier = Modifier,
 ) {
     var showDialog by remember { mutableStateOf(false) }
+    val processingText = stringResource(R.string.notify_status_processing)
+    val pendingText = stringResource(R.string.notify_status_pending)
+    val processedText = stringResource(R.string.notify_status_processed)
     val subtitle = when {
-        acting -> "处理中..."
+        acting -> processingText
         item.message.isNotBlank() -> item.message
-        item.pending -> "待处理"
-        else -> "已处理"
+        item.pending -> pendingText
+        else -> processedText
     }
 
     Button(
@@ -361,9 +366,11 @@ private fun GroupNoticeItem(
     modifier: Modifier = Modifier,
 ) {
     var showDialog by remember { mutableStateOf(false) }
+    val processingText = stringResource(R.string.notify_status_processing)
+    val pendingText = stringResource(R.string.notify_status_pending)
     val subtitle = when {
-        acting -> "处理中..."
-        item.pending -> item.subtitle.ifBlank { "待处理" }
+        acting -> processingText
+        item.pending -> item.subtitle.ifBlank { pendingText }
         item.statusLabel.isNotBlank() -> item.statusLabel
         else -> item.subtitle
     }
@@ -448,7 +455,7 @@ private fun PendingNotifyDialog(
                     enabled = !acting,
                     modifier = Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 2.dp),
                 ) {
-                    Text(if (acting) "处理中…" else "同意")
+                    Text(if (acting) stringResource(R.string.notify_status_processing) else stringResource(R.string.notify_btn_accept))
                 }
             }
             item {
@@ -463,7 +470,7 @@ private fun PendingNotifyDialog(
                     modifier = Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 2.dp),
                     colors = ButtonDefaults.filledTonalButtonColors(),
                 ) {
-                    Text("拒绝")
+                    Text(stringResource(R.string.notify_btn_reject))
                 }
             }
         },

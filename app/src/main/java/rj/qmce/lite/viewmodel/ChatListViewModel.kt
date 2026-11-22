@@ -25,12 +25,26 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.launch
 import mqq.app.AppRuntime
+import rj.qmce.lite.R
 import rj.qmce.lite.data.cache.SwrSnapshotManager
 import rj.qmce.lite.data.chat.MediaSdkAccess
 import rj.qmce.lite.kernel.KernelBridge
 import rj.qmce.lite.kernel.SdkCompat
 import rj.qmce.lite.util.PerfTrace
 import java.io.File
+
+enum class ChatListStatusType {
+    Loading,
+    Error,
+    Empty,
+    Success,
+}
+
+data class ChatListStatus(
+    val type: ChatListStatusType = ChatListStatusType.Loading,
+    val messageRes: Int = R.string.chat_list_status_loading,
+    val countArg: Int = 0,
+)
 
 class ChatListViewModel : ViewModel() {
 
@@ -48,8 +62,8 @@ class ChatListViewModel : ViewModel() {
     private val _contacts = MutableStateFlow(ContactsSnapshot(0, emptyList()))
     val contacts: StateFlow<ContactsSnapshot> = _contacts
 
-    private val _statusText = MutableStateFlow("加载中...")
-    val statusText: StateFlow<String> = _statusText
+    private val _statusState = MutableStateFlow(ChatListStatus(ChatListStatusType.Loading, R.string.chat_list_status_loading))
+    val statusState: StateFlow<ChatListStatus> = _statusState
 
     private val _isRefreshing = MutableStateFlow(false)
     val isRefreshing: StateFlow<Boolean> = _isRefreshing
@@ -114,11 +128,15 @@ class ChatListViewModel : ViewModel() {
     }
 
     fun markWaitingForKernel() {
-        mainHandler.post { _statusText.value = "等待内核会话服务…" }
+        mainHandler.post {
+            _statusState.value = ChatListStatus(ChatListStatusType.Loading, R.string.chat_list_status_waiting_kernel)
+        }
     }
 
     fun markKernelInitFailed() {
-        mainHandler.post { _statusText.value = "内核会话初始化失败，稍后自动重试" }
+        mainHandler.post {
+            _statusState.value = ChatListStatus(ChatListStatusType.Error, R.string.chat_list_status_kernel_init_failed)
+        }
     }
 
     private fun cancelLoadRetry() {
@@ -493,7 +511,7 @@ class ChatListViewModel : ViewModel() {
         lastPublishedList = visible
 
         _contacts.value = ContactsSnapshot(++cacheRevision, visible)
-        _statusText.value = "${visible.size} 条会话"
+        _statusState.value = ChatListStatus(ChatListStatusType.Success, R.string.chat_list_status_count, countArg = visible.size)
         if (visible.isNotEmpty()) cancelLoadRetry()
         if (source != "swr-disk" && visible.isNotEmpty()) {
             val uin = accountUin
@@ -522,7 +540,7 @@ class ChatListViewModel : ViewModel() {
         }
         loading = true
         if (runtime == null) {
-            _statusText.value = "Runtime 不可用"
+            _statusState.value = ChatListStatus(ChatListStatusType.Error, R.string.chat_list_status_runtime_unavailable)
             loading = false
             return
         }
@@ -549,7 +567,9 @@ class ChatListViewModel : ViewModel() {
                         if (ks != null) break
                     }
                     if (ks == null) {
-                        mainHandler.post { _statusText.value = "等待内核会话服务…" }
+                        mainHandler.post {
+                            _statusState.value = ChatListStatus(ChatListStatusType.Loading, R.string.chat_list_status_waiting_kernel)
+                        }
                         scheduleLoadRetry(runtime, "kernel-service-unavailable")
                         return@Thread
                     }
@@ -557,7 +577,9 @@ class ChatListViewModel : ViewModel() {
                 val kernelService = ks
 
                 // 等核心服务 Ready（含强制 start session），再读 recentService
-                mainHandler.post { _statusText.value = "等待内核会话服务…" }
+                mainHandler.post {
+                    _statusState.value = ChatListStatus(ChatListStatusType.Loading, R.string.chat_list_status_waiting_kernel)
+                }
                 val coreReady = KernelBridge.awaitCoreServices(
                     timeoutMillis = 30_000,
                     runtimeOverride = runtime,
@@ -581,12 +603,16 @@ class ChatListViewModel : ViewModel() {
                 Log.d(TAG, "chatPoll: recentService final=$recentService")
                 this@ChatListViewModel.recentService = recentService
                 if (recentService == null) {
-                    mainHandler.post { _statusText.value = "等待内核会话服务…" }
+                    mainHandler.post {
+                        _statusState.value = ChatListStatus(ChatListStatusType.Loading, R.string.chat_list_status_waiting_kernel)
+                    }
                     scheduleLoadRetry(runtime, "recent-service-unavailable")
                     return@Thread
                 }
                 if (cacheIsEmpty()) {
-                    mainHandler.post { _statusText.value = "正在同步会话…" }
+                    mainHandler.post {
+                        _statusState.value = ChatListStatus(ChatListStatusType.Loading, R.string.chat_list_status_syncing)
+                    }
                 }
 
                 // 1. 先读本地缓存 (official: l(listType))
@@ -790,7 +816,9 @@ class ChatListViewModel : ViewModel() {
                 }
                 if (cacheIsEmpty()) {
                     Log.d(TAG, "chatPoll: poll exhausted, no contacts")
-                    mainHandler.post { _statusText.value = "暂无会话" }
+                    mainHandler.post {
+                        _statusState.value = ChatListStatus(ChatListStatusType.Empty, R.string.chat_list_status_empty)
+                    }
                     scheduleLoadRetry(runtime, "empty-contact-cache")
                 }
 
@@ -845,7 +873,9 @@ class ChatListViewModel : ViewModel() {
             } catch (error: Exception) {
                 if (running) {
                     Log.e(TAG, "chatPoll: initial load failed", error)
-                    mainHandler.post { _statusText.value = "会话加载失败，正在重试" }
+                    mainHandler.post {
+                        _statusState.value = ChatListStatus(ChatListStatusType.Error, R.string.chat_list_status_load_failed_retry)
+                    }
                     scheduleLoadRetry(runtime, "exception-${error.javaClass.simpleName}")
                 }
             } finally {

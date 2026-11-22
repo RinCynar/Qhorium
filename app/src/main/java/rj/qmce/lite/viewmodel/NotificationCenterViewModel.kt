@@ -8,6 +8,7 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import rj.qmce.lite.R
 import rj.qmce.lite.data.notify.SharedNotifyRepositories
 import rj.qmce.lite.data.notify.UiFriendRequest
 import rj.qmce.lite.data.notify.UiGroupNotice
@@ -17,16 +18,20 @@ data class FriendNotifyState(
     val loading: Boolean = false,
     val items: List<UiFriendRequest> = emptyList(),
     val error: String? = null,
+    val errorRes: Int? = null,
     val actingUid: String? = null,
     val actionMessage: String? = null,
+    val actionMessageRes: Int? = null,
 )
 
 data class GroupNotifyState(
     val loading: Boolean = false,
     val items: List<UiGroupNotice> = emptyList(),
     val error: String? = null,
+    val errorRes: Int? = null,
     val actingSeq: Long? = null,
     val actionMessage: String? = null,
+    val actionMessageRes: Int? = null,
 )
 
 class NotificationCenterViewModel : ViewModel() {
@@ -69,7 +74,8 @@ class NotificationCenterViewModel : ViewModel() {
                 _friendState.update {
                     it.copy(
                         loading = false,
-                        error = "好友服务暂不可用",
+                        error = null,
+                        errorRes = R.string.notify_buddy_unavailable,
                         items = emptyList(),
                     )
                 }
@@ -103,7 +109,8 @@ class NotificationCenterViewModel : ViewModel() {
                 _groupState.update {
                     it.copy(
                         loading = false,
-                        error = "群服务暂不可用",
+                        error = null,
+                        errorRes = R.string.notify_group_unavailable,
                         items = emptyList(),
                     )
                 }
@@ -123,15 +130,17 @@ class NotificationCenterViewModel : ViewModel() {
 
     fun approveFriendRequest(uid: String, reqTime: Long, accept: Boolean) {
         _friendState.update {
-            it.copy(actingUid = uid, actionMessage = null)
+            it.copy(actingUid = uid, actionMessage = null, actionMessageRes = null)
         }
         friendRepo.approve(uid, reqTime, accept) { success, errMsg ->
             _friendState.update { state ->
                 state.copy(
                     actingUid = null,
-                    actionMessage = when {
-                        success -> if (accept) "已同意" else "已拒绝"
-                        else -> errMsg ?: "操作失败"
+                    actionMessage = if (success) null else errMsg,
+                    actionMessageRes = when {
+                        success -> if (accept) R.string.notify_action_accepted else R.string.notify_action_rejected
+                        errMsg == null -> R.string.notify_action_failed
+                        else -> null
                     },
                 )
             }
@@ -141,15 +150,17 @@ class NotificationCenterViewModel : ViewModel() {
 
     fun operateGroupNotice(notice: UiGroupNotice, accept: Boolean) {
         _groupState.update {
-            it.copy(actingSeq = notice.seq, actionMessage = null)
+            it.copy(actingSeq = notice.seq, actionMessage = null, actionMessageRes = null)
         }
         groupRepo.operate(notice, accept) { success, errMsg ->
             _groupState.update { state ->
                 state.copy(
                     actingSeq = null,
-                    actionMessage = when {
-                        success -> if (accept) "已同意" else "已拒绝"
-                        else -> errMsg ?: "操作失败"
+                    actionMessage = if (success) null else errMsg,
+                    actionMessageRes = when {
+                        success -> if (accept) R.string.notify_action_accepted else R.string.notify_action_rejected
+                        errMsg == null -> R.string.notify_action_failed
+                        else -> null
                     },
                 )
             }
