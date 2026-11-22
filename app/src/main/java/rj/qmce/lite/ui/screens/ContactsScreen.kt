@@ -1,4 +1,4 @@
-package rj.qmce.lite.ui.screens
+﻿package rj.qmce.lite.ui.screens
 
 import androidx.activity.compose.BackHandler
 import rj.qmce.lite.ui.components.AvatarUtils
@@ -42,6 +42,8 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.res.stringResource
+import rj.qmce.lite.R
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.wear.compose.foundation.lazy.TransformingLazyColumn
@@ -103,7 +105,7 @@ fun ContactsScreen(
     val scrollToIndexForTarget: (String) -> Int = { targetKey ->
         var idx = 0
         if (showScrollToTop) idx++
-        if (statusText.isNotBlank() && (statusText.contains("失败") || statusText.contains("不可用") || statusText.contains("错误") || statusText.contains("内核"))) idx++
+        if (statusText.isNotBlank() && (statusText.contains("å¤±è´¥") || statusText.contains("ä¸å¯ç”¨") || statusText.contains("é”™è¯¯") || statusText.contains("å†…æ ¸"))) idx++
         idx++ // toolbar
         var targetIndex = idx
         if (targetKey == "groups") {
@@ -144,16 +146,16 @@ fun ContactsScreen(
 
     when {
         loading && categories.isEmpty() && groups.isEmpty() -> {
-            QmceLoadingState(message = statusText.ifBlank { "加载联系人…" })
+            QmceLoadingState(message = statusText.ifBlank { "åŠ è½½è”ç³»äººâ€¦" })
         }
 
         visibleCategories.isEmpty() && groups.isEmpty() -> {
-            val isKernelIssue = !loading && statusText.contains("内核")
+            val isKernelIssue = !loading && statusText.contains("å†…æ ¸")
             QmceEmptyOrErrorState(
                 message = statusText.ifBlank {
-                    if (categories.isEmpty()) "暂无联系人" else "没有匹配联系人"
+                    if (categories.isEmpty()) "æš‚æ— è”ç³»äºº" else "æ²¡æœ‰åŒ¹é…è”ç³»äºº"
                 },
-                actionLabel = if (isKernelIssue) "重试" else null,
+                actionLabel = if (isKernelIssue) "é‡è¯•" else null,
                 onAction = if (isKernelIssue) onRetryKernel else null,
                 isError = isKernelIssue,
             )
@@ -176,14 +178,14 @@ fun ContactsScreen(
                                     icon = {
                                         Icon(
                                             Icons.Default.ExpandLess,
-                                            contentDescription = "滚动到顶部",
+                                            contentDescription = "æ»šåŠ¨åˆ°é¡¶éƒ¨",
                                         )
                                     },
-                                    label = { Text("回顶") },
+                                    label = { Text("å›žé¡¶") },
                                 )
                             }
                         }
-                        if (statusText.isNotBlank() && (statusText.contains("失败") || statusText.contains("不可用") || statusText.contains("错误") || statusText.contains("内核"))) {
+                        if (statusText.isNotBlank() && (statusText.contains("å¤±è´¥") || statusText.contains("ä¸å¯ç”¨") || statusText.contains("é”™è¯¯") || statusText.contains("å†…æ ¸"))) {
                             item(key = "contacts-error-banner") {
                                 NetworkErrorBannerCard(
                                     message = statusText,
@@ -216,7 +218,7 @@ fun ContactsScreen(
                                     ) {
                                         Icon(
                                             imageVector = Icons.Outlined.Search,
-                                            contentDescription = "搜索",
+                                            contentDescription = "æœç´¢",
                                             modifier = Modifier.size(24.dp),
                                         )
                                     }
@@ -236,7 +238,7 @@ fun ContactsScreen(
                                     ) {
                                         Icon(
                                             imageVector = Icons.Outlined.Bookmarks,
-                                            contentDescription = "跳转",
+                                            contentDescription = "è·³è½¬",
                                             modifier = Modifier.size(24.dp),
                                         )
                                     }
@@ -256,7 +258,7 @@ fun ContactsScreen(
                                     ) {
                                         Icon(
                                             imageVector = Icons.AutoMirrored.Outlined.Sort,
-                                            contentDescription = "排序",
+                                            contentDescription = "æŽ’åº",
                                             modifier = Modifier.size(24.dp),
                                         )
                                     }
@@ -328,7 +330,7 @@ fun ContactsScreen(
                         if (groups.isNotEmpty()) {
                             item(key = "groups-header") {
                                 QmceListHeader(
-                                    text = "群聊",
+                                    text = "ç¾¤èŠ",
                                     modifier = Modifier.transformedHeight(this, transformationSpec),
                                     transformation = SurfaceTransformation(transformationSpec),
                                 )
@@ -356,7 +358,7 @@ fun ContactsScreen(
                                             ContactAvatar(
                                                 localAvatar = null,
                                                 remoteAvatarUrls = listOf(group.avatarUrl),
-                                                fallbackText = group.groupName.take(1).ifEmpty { "群" },
+                                                fallbackText = group.groupName.take(1).ifEmpty { "ç¾¤" },
                                             )
                                         }
                                     },
@@ -382,12 +384,13 @@ fun ContactsScreen(
     }
 }
 
+@Composable
 private fun categoryHeaderText(category: ContactsViewModel.UiCategory): String {
-    // onlineCount 来自 BuddyListCategory，表示该分组上报的在线人数，非单好友实时状态
+    // onlineCount æ¥è‡ª BuddyListCategoryï¼Œè¡¨ç¤ºè¯¥åˆ†ç»„ä¸ŠæŠ¥çš„åœ¨çº¿äººæ•°ï¼Œéžå•å¥½å‹å®žæ—¶çŠ¶æ€
     return if (category.onlineCount > 0) {
-        "${category.name} · ${category.onlineCount}人在线"
+        "${category.name} Â· ${category.onlineCount}äººåœ¨çº¿"
     } else {
-        "${category.name} (${category.buddies.size})"
+        stringResource(R.string.contacts_count, category.name, category.buddies.size)
     }
 }
 
@@ -404,18 +407,18 @@ fun ContactsSortPickerScreen(
     val options = listOf(
         Triple(
             rj.qmce.lite.viewmodel.SettingsViewModel.SORT_MODE_GROUP,
-            rj.qmce.lite.ui.ContactsUiCopy.sortModeGroup(),
-            rj.qmce.lite.ui.ContactsUiCopy.sortModeGroupDesc(),
+            stringResource(R.string.contacts_sort_group),
+            stringResource(R.string.contacts_sort_group_desc),
         ),
         Triple(
             rj.qmce.lite.viewmodel.SettingsViewModel.SORT_MODE_NAME,
-            rj.qmce.lite.ui.ContactsUiCopy.sortModeName(),
-            rj.qmce.lite.ui.ContactsUiCopy.sortModeNameDesc(),
+            stringResource(R.string.contacts_sort_name),
+            stringResource(R.string.contacts_sort_name_desc),
         ),
         Triple(
             rj.qmce.lite.viewmodel.SettingsViewModel.SORT_MODE_ONLINE,
-            rj.qmce.lite.ui.ContactsUiCopy.sortModeOnline(),
-            rj.qmce.lite.ui.ContactsUiCopy.sortModeOnlineDesc(),
+            stringResource(R.string.contacts_sort_online),
+            stringResource(R.string.contacts_sort_online_desc),
         ),
     )
 
@@ -427,7 +430,7 @@ fun ContactsSortPickerScreen(
         ) {
             item(key = "sort-title") {
                 QmceListHeader(
-                    text = rj.qmce.lite.ui.ContactsUiCopy.sortTitle(),
+                    text = stringResource(R.string.contacts_sort),
                     modifier = Modifier
                         .transformedHeight(this, transformationSpec)
                         .minimumVerticalContentPadding(
@@ -544,7 +547,7 @@ fun ContactSearchScreen(
                     decorationBox = { inner ->
                         if (query.isBlank()) {
                             Text(
-                                "昵称、备注、群名、QQ号或UID",
+                                "æ˜µç§°ã€å¤‡æ³¨ã€ç¾¤åã€QQå·æˆ–UID",
                                 color = scheme.outline,
                                 style = MaterialTheme.typography.bodySmall,
                             )
@@ -556,14 +559,14 @@ fun ContactSearchScreen(
             when {
                 normalizedQuery.isBlank() -> item(key = "search-hint") {
                     SearchPageHint(
-                        text = "输入关键词搜索好友或群聊",
+                        text = "è¾“å…¥å…³é”®è¯æœç´¢å¥½å‹æˆ–ç¾¤èŠ",
                         transformationSpec = transformationSpec,
                     )
                 }
 
                 matches.isEmpty() -> item(key = "search-empty") {
                     SearchPageHint(
-                        text = "没有匹配联系人",
+                        text = "æ²¡æœ‰åŒ¹é…è”ç³»äºº",
                         transformationSpec = transformationSpec,
                     )
                 }
@@ -649,12 +652,12 @@ fun ContactSearchScreen(
                                         ContactAvatar(
                                             localAvatar = null,
                                             remoteAvatarUrls = listOf(group.avatarUrl),
-                                            fallbackText = group.groupName.take(1).ifEmpty { "群" },
+                                            fallbackText = group.groupName.take(1).ifEmpty { "ç¾¤" },
                                         )
                                     }
                                 },
                                 secondaryLabel = {
-                                    Text("群聊 · ${group.groupCode}", maxLines = 1)
+                                    Text("ç¾¤èŠ Â· ${group.groupCode}", maxLines = 1)
                                 },
                             ) {
                                 Text(
@@ -745,7 +748,7 @@ fun ContactsJumpPickerScreen(
         ) {
             item(key = "jump-header") {
                 QmceListHeader(
-                    text = "快速定位",
+                    text = "å¿«é€Ÿå®šä½",
                     modifier = Modifier.transformedHeight(this, transformationSpec),
                     transformation = SurfaceTransformation(transformationSpec),
                 )
@@ -764,7 +767,7 @@ fun ContactsJumpPickerScreen(
                         contentPadding = ButtonDefaults.ButtonWithLargeIconContentPadding,
                         icon = { Icon(Icons.Default.Group, contentDescription = null) },
                     ) {
-                        Text("群聊")
+                        Text("ç¾¤èŠ")
                     }
                 }
             }
@@ -781,9 +784,9 @@ fun ContactsJumpPickerScreen(
                         colors = ButtonDefaults.filledTonalButtonColors(),
                         contentPadding = ButtonDefaults.ButtonWithLargeIconContentPadding,
                         icon = { Icon(Icons.Default.Folder, contentDescription = null) },
-                        secondaryLabel = { Text("${category.buddies.size} 位好友") },
+                        secondaryLabel = { Text("${category.buddies.size} ä½å¥½å‹") },
                     ) {
-                        Text(category.name.ifBlank { "我的好友" }, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                        Text(category.name.ifBlank { "æˆ‘çš„å¥½å‹" }, maxLines = 1, overflow = TextOverflow.Ellipsis)
                     }
                 }
             }

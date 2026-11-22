@@ -25,6 +25,8 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.res.stringResource
+import rj.qmce.lite.R
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.wear.compose.foundation.lazy.TransformingLazyColumn
@@ -126,12 +128,12 @@ fun GroupManagementScreen(
                         .padding(vertical = 2.dp),
                     transformation = SurfaceTransformation(transformationSpec),
                 ) {
-                    Icon(Icons.Default.Refresh, contentDescription = "刷新群权限")
+                    Icon(Icons.Default.Refresh, contentDescription = "åˆ·æ–°ç¾¤æƒé™")
                 }
             }
             item(key = "group-management-header") {
                 QmceListHeader(
-                    text = "群管理",
+                    text = "ç¾¤ç®¡ç†",
                     modifier = Modifier
                         .transformedHeight(this, transformationSpec)
                         .minimumVerticalContentPadding(ListHeaderDefaults.minimumTopListContentPadding),
@@ -147,12 +149,12 @@ fun GroupManagementScreen(
                     horizontalAlignment = Alignment.CenterHorizontally,
                 ) {
                     Text(
-                        "群号：${groupCode.takeIf { it > 0L } ?: "未知"}",
+                        "ç¾¤å·ï¼š${groupCode.takeIf { it > 0L } ?: "æœªçŸ¥"}",
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
                     Text(
-                        "当前身份：${state.roleLabel}",
+                        "å½“å‰èº«ä»½ï¼š${state.roleLabel}",
                         style = MaterialTheme.typography.bodySmall,
                         color = if (state.canManage) {
                             MaterialTheme.colorScheme.primary
@@ -181,7 +183,7 @@ fun GroupManagementScreen(
                         horizontalAlignment = Alignment.CenterHorizontally,
                     ) {
                         Text(
-                            state.error ?: "群管理信息加载失败",
+                            state.error ?: "ç¾¤ç®¡ç†ä¿¡æ¯åŠ è½½å¤±è´¥",
                             color = MaterialTheme.colorScheme.error,
                             textAlign = TextAlign.Center,
                             style = MaterialTheme.typography.bodySmall,
@@ -190,7 +192,7 @@ fun GroupManagementScreen(
                             onClick = { vm.load(groupCode, forceRefresh = true) },
                             modifier = Modifier.padding(top = 4.dp),
                             colors = ButtonDefaults.filledTonalButtonColors(),
-                        ) { Text("重试") }
+                        ) { Text("é‡è¯•") }
                     }
                 }
             } else if (!state.canManage) {
@@ -204,8 +206,8 @@ fun GroupManagementScreen(
                             .padding(horizontal = 8.dp, vertical = 2.dp),
                         transformation = SurfaceTransformation(transformationSpec),
                         icon = { Icon(Icons.Default.Warning, contentDescription = null) },
-                        secondaryLabel = { Text("只有群主或管理员可以管理全员禁言") },
-                    ) { Text("只读") }
+                        secondaryLabel = { Text("åªæœ‰ç¾¤ä¸»æˆ–ç®¡ç†å‘˜å¯ä»¥ç®¡ç†å…¨å‘˜ç¦è¨€") },
+                    ) { Text("åªè¯»") }
                 }
             } else {
                 item(key = "group-management-all-muted") {
@@ -218,9 +220,9 @@ fun GroupManagementScreen(
                             .transformedHeight(this, transformationSpec)
                             .padding(horizontal = 8.dp, vertical = 2.dp),
                         transformation = SurfaceTransformation(transformationSpec),
-                        label = { Text("全员禁言") },
+                        label = { Text("å…¨å‘˜ç¦è¨€") },
                         secondaryLabel = {
-                            Text(if (state.allMuted) "当前已开启，点击可关闭" else "允许群成员发言")
+                            Text(if (state.allMuted) "å½“å‰å·²å¼€å¯ï¼Œç‚¹å‡»å¯å…³é—­" else "å…è®¸ç¾¤æˆå‘˜å‘è¨€")
                         },
                     )
                 }
@@ -235,8 +237,8 @@ fun GroupManagementScreen(
                         transformation = SurfaceTransformation(transformationSpec),
                         colors = ButtonDefaults.filledTonalButtonColors(),
                         icon = { Icon(Icons.Default.PersonRemove, contentDescription = null) },
-                        secondaryLabel = { Text("移出成员需二次确认") },
-                    ) { Text("成员管理") }
+                        secondaryLabel = { Text("ç§»å‡ºæˆå‘˜éœ€äºŒæ¬¡ç¡®è®¤") },
+                    ) { Text("æˆå‘˜ç®¡ç†") }
                 }
                 item(key = "group-management-bulletin") {
                     Button(
@@ -253,9 +255,9 @@ fun GroupManagementScreen(
                         colors = ButtonDefaults.filledTonalButtonColors(),
                         icon = { Icon(Icons.Default.Edit, contentDescription = null) },
                         secondaryLabel = {
-                            Text(if (state.bulletins.isEmpty()) "当前没有群公告" else "编辑最新群公告")
+                            Text(if (state.bulletins.isEmpty()) "å½“å‰æ²¡æœ‰ç¾¤å…¬å‘Š" else "ç¼–è¾‘æœ€æ–°ç¾¤å…¬å‘Š")
                         },
-                    ) { Text("群公告") }
+                    ) { Text("ç¾¤å…¬å‘Š") }
                 }
             }
             state.error?.takeIf { state.detail != null }?.let { error ->
@@ -336,7 +338,7 @@ private fun GroupMemberManagementScreen(
                         .padding(vertical = 2.dp),
                     transformation = SurfaceTransformation(transformationSpec),
                 ) {
-                    Icon(Icons.Default.Refresh, contentDescription = "刷新群成员")
+                    Icon(Icons.Default.Refresh, contentDescription = "åˆ·æ–°ç¾¤æˆå‘˜")
                 }
             }
             item(key = "member-management-header") {
@@ -347,9 +349,9 @@ private fun GroupMemberManagementScreen(
                         .padding(horizontal = 14.dp, vertical = 5.dp),
                     horizontalAlignment = Alignment.CenterHorizontally,
                 ) {
-                    Text("成员管理", style = MaterialTheme.typography.titleSmall)
+                    Text("æˆå‘˜ç®¡ç†", style = MaterialTheme.typography.titleSmall)
                     Text(
-                        "移出成员后需要重新加群；管理员不能操作群主或其他管理员。",
+                        "ç§»å‡ºæˆå‘˜åŽéœ€è¦é‡æ–°åŠ ç¾¤ï¼›ç®¡ç†å‘˜ä¸èƒ½æ“ä½œç¾¤ä¸»æˆ–å…¶ä»–ç®¡ç†å‘˜ã€‚",
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                         textAlign = TextAlign.Center,
@@ -373,7 +375,7 @@ private fun GroupMemberManagementScreen(
                     decorationBox = { inner ->
                         if (query.isBlank()) {
                             Text(
-                                "搜索昵称、群名片、QQ号或 UID",
+                                "æœç´¢æ˜µç§°ã€ç¾¤åç‰‡ã€QQå·æˆ– UID",
                                 style = MaterialTheme.typography.bodySmall,
                                 color = MaterialTheme.colorScheme.outline,
                             )
@@ -394,7 +396,7 @@ private fun GroupMemberManagementScreen(
             } else if (members.isEmpty()) {
                 item(key = "member-management-empty") {
                     Text(
-                        "暂无可管理成员",
+                        "æš‚æ— å¯ç®¡ç†æˆå‘˜",
                         modifier = Modifier
                             .fillMaxWidth()
                             .transformedHeight(this, transformationSpec)
@@ -425,10 +427,10 @@ private fun GroupMemberManagementScreen(
                         secondaryLabel = {
                             Text(
                                 when {
-                                    targetProtected -> "受保护成员"
-                                    member.uid.isBlank() -> "UID 不可用"
-                                    busyUid == member.uid -> "处理中…"
-                                    else -> "点击后确认移出"
+                                    targetProtected -> "å—ä¿æŠ¤æˆå‘˜"
+                                    member.uid.isBlank() -> "UID ä¸å¯ç”¨"
+                                    busyUid == member.uid -> "å¤„ç†ä¸­â€¦"
+                                    else -> "ç‚¹å‡»åŽç¡®è®¤ç§»å‡º"
                                 },
                             )
                         },
@@ -465,9 +467,9 @@ private fun GroupMemberKickConfirmScreen(
     onCancel: () -> Unit,
 ) {
     QmceConfirmScreen(
-        title = "移出 ${member.displayName}？",
-        detail = "成员将离开本群；此操作由服务端执行，失败不会从本地列表移除。",
-        confirmLabel = if (busy) "处理中…" else "确认移出",
+        title = "ç§»å‡º ${member.displayName}ï¼Ÿ",
+        detail = "æˆå‘˜å°†ç¦»å¼€æœ¬ç¾¤ï¼›æ­¤æ“ä½œç”±æœåŠ¡ç«¯æ‰§è¡Œï¼Œå¤±è´¥ä¸ä¼šä»Žæœ¬åœ°åˆ—è¡¨ç§»é™¤ã€‚",
+        confirmLabel = if (busy) "å¤„ç†ä¸­â€¦" else "ç¡®è®¤ç§»å‡º",
         destructive = true,
         confirmEnabled = !busy,
         backEnabled = !busy,
@@ -509,7 +511,7 @@ private fun GroupBulletinEditorScreen(
                         .padding(vertical = 2.dp),
                     transformation = SurfaceTransformation(transformationSpec),
                 ) {
-                    Icon(Icons.Default.Refresh, contentDescription = "刷新群公告")
+                    Icon(Icons.Default.Refresh, contentDescription = "åˆ·æ–°ç¾¤å…¬å‘Š")
                 }
             }
             item(key = "bulletin-editor-title") {
@@ -520,9 +522,9 @@ private fun GroupBulletinEditorScreen(
                         .padding(horizontal = 14.dp, vertical = 6.dp),
                     horizontalAlignment = Alignment.CenterHorizontally,
                 ) {
-                    Text("编辑群公告", style = MaterialTheme.typography.titleSmall)
+                    Text("ç¼–è¾‘ç¾¤å…¬å‘Š", style = MaterialTheme.typography.titleSmall)
                     Text(
-                        "只有群主或管理员可以发布；失败时不会清空草稿。",
+                        "åªæœ‰ç¾¤ä¸»æˆ–ç®¡ç†å‘˜å¯ä»¥å‘å¸ƒï¼›å¤±è´¥æ—¶ä¸ä¼šæ¸…ç©ºè‰ç¨¿ã€‚",
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                         textAlign = TextAlign.Center,
@@ -554,7 +556,7 @@ private fun GroupBulletinEditorScreen(
                     decorationBox = { inner ->
                         if (draft.isBlank()) {
                             Text(
-                                "输入群公告内容…",
+                                "è¾“å…¥ç¾¤å…¬å‘Šå†…å®¹â€¦",
                                 style = MaterialTheme.typography.bodySmall,
                                 color = MaterialTheme.colorScheme.outline,
                             )
@@ -573,8 +575,8 @@ private fun GroupBulletinEditorScreen(
                         .transformedHeight(this, transformationSpec)
                         .padding(horizontal = 8.dp, vertical = 2.dp),
                     transformation = SurfaceTransformation(transformationSpec),
-                    label = { Text("置顶公告") },
-                    secondaryLabel = { Text(if (pinned) "发布后置顶" else "发布后不置顶") },
+                    label = { Text("ç½®é¡¶å…¬å‘Š") },
+                    secondaryLabel = { Text(if (pinned) "å‘å¸ƒåŽç½®é¡¶" else "å‘å¸ƒåŽä¸ç½®é¡¶") },
                 )
             }
             item(key = "bulletin-editor-save") {
@@ -588,7 +590,7 @@ private fun GroupBulletinEditorScreen(
                     transformation = SurfaceTransformation(transformationSpec),
                     colors = ButtonDefaults.filledTonalButtonColors(),
                     icon = { Icon(Icons.Default.Edit, contentDescription = null) },
-                ) { Text(if (state.bulletinSaving) "提交中…" else "发布群公告") }
+                ) { Text(if (state.bulletinSaving) "æäº¤ä¸­â€¦" else "å‘å¸ƒç¾¤å…¬å‘Š") }
             }
             state.bulletinMessage?.let { message ->
                 item(key = "bulletin-editor-message") {
@@ -628,7 +630,7 @@ private fun GroupBulletinEditorScreen(
             } else if (state.bulletins.isNotEmpty()) {
                 item(key = "bulletin-editor-existing-title") {
                     Text(
-                        "当前公告",
+                        "å½“å‰å…¬å‘Š",
                         modifier = Modifier
                             .transformedHeight(this, transformationSpec)
                             .padding(horizontal = 14.dp, vertical = 6.dp),
@@ -651,7 +653,7 @@ private fun GroupBulletinEditorScreen(
                             .padding(horizontal = 10.dp, vertical = 8.dp),
                     ) {
                         Text(
-                            if (bulletin.pinned) "置顶公告" else "群公告",
+                            if (bulletin.pinned) "ç½®é¡¶å…¬å‘Š" else "ç¾¤å…¬å‘Š",
                             color = MaterialTheme.colorScheme.primary,
                             style = MaterialTheme.typography.labelMedium,
                         )
@@ -661,7 +663,7 @@ private fun GroupBulletinEditorScreen(
             } else {
                 item(key = "bulletin-editor-empty") {
                     Text(
-                        "当前没有群公告",
+                        "å½“å‰æ²¡æœ‰ç¾¤å…¬å‘Š",
                         modifier = Modifier
                             .fillMaxWidth()
                             .transformedHeight(this, transformationSpec)
@@ -683,9 +685,9 @@ private fun GroupManagementConfirmScreen(
     onCancel: () -> Unit,
 ) {
     QmceConfirmScreen(
-        title = if (enabled) "开启全员禁言？" else "关闭全员禁言？",
-        detail = if (enabled) "群成员将暂时不能发言。" else "群成员将恢复发言。",
-        confirmLabel = if (busy) "处理中…" else "确认",
+        title = if (enabled) "å¼€å¯å…¨å‘˜ç¦è¨€ï¼Ÿ" else "å…³é—­å…¨å‘˜ç¦è¨€ï¼Ÿ",
+        detail = if (enabled) "ç¾¤æˆå‘˜å°†æš‚æ—¶ä¸èƒ½å‘è¨€ã€‚" else "ç¾¤æˆå‘˜å°†æ¢å¤å‘è¨€ã€‚",
+        confirmLabel = if (busy) "å¤„ç†ä¸­â€¦" else "ç¡®è®¤",
         confirmEnabled = !busy,
         backEnabled = !busy,
         onConfirm = onConfirm,
