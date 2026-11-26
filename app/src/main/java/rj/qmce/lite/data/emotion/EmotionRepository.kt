@@ -55,6 +55,7 @@ import mqq.app.MobileQQ
 import org.json.JSONArray
 import org.json.JSONObject
 import rj.qmce.lite.QmceApplication
+import rj.qmce.lite.R
 import rj.qmce.lite.kernel.KernelBridge
 import java.io.File
 import java.util.concurrent.ConcurrentHashMap
@@ -240,7 +241,7 @@ object EmotionRepository {
             result += Selection.SystemFace(
                 faceType = 2,
                 faceIndex = emojiId,
-                label = emojiText(emojiId) ?: "Emoji $emojiId",
+                label = emojiText(emojiId) ?: BaseApplication.getContext().getString(R.string.emotion_emoji_fallback, emojiId),
                 isEmoji = true,
             )
         }

@@ -41,6 +41,7 @@ import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -63,6 +64,7 @@ import coil3.compose.AsyncImage
 import coil3.request.crossfade
 import kotlinx.coroutines.launch
 import rj.qmce.lite.QmceApplication
+import rj.qmce.lite.R
 import rj.qmce.lite.data.reporting.OfficialReportBridge
 import rj.qmce.lite.data.reporting.OfficialReportTargetBox
 import rj.qmce.lite.ui.settingsVm
@@ -382,12 +384,13 @@ fun ContactsScreen(
     }
 }
 
+@Composable
 private fun categoryHeaderText(category: ContactsViewModel.UiCategory): String {
     // onlineCount 来自 BuddyListCategory，表示该分组上报的在线人数，非单好友实时状态
     return if (category.onlineCount > 0) {
-        "${category.name} · ${category.onlineCount}人在线"
+        stringResource(R.string.contacts_category_online, category.name, category.onlineCount)
     } else {
-        "${category.name} (${category.buddies.size})"
+        stringResource(R.string.contacts_category_count, category.name, category.buddies.size)
     }
 }
 

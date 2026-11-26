@@ -108,7 +108,7 @@ fun BackgroundSettingsScreen(
             if (isWear) {
                 item(key = "sec-wear") {
                     SettingsSubHeader(
-                        text = "Wear",
+                        text = stringResource(R.string.bg_wear_header),
                         transformation = SurfaceTransformation(transformationSpec),
                         modifier = Modifier.transformedHeight(this, transformationSpec),
                     )
@@ -118,7 +118,7 @@ fun BackgroundSettingsScreen(
                         SettingsSwitch(
                             checked = settings.liveUpdates,
                             onCheckedChange = settingsVm::setLiveUpdates,
-                            label = "Live Updates",
+                            label = stringResource(R.string.bg_live_updates),
                             transformation = SurfaceTransformation(transformationSpec),
                             modifier = Modifier.transformedHeight(this, transformationSpec),
                         )

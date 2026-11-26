@@ -17,6 +17,7 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.suspendCancellableCoroutine
 import kotlinx.coroutines.withTimeoutOrNull
 import rj.qmce.lite.data.chat.RichMediaRepository
+import rj.qmce.lite.R
 import rj.qmce.lite.kernel.KernelBridge
 import java.io.File
 import kotlin.coroutines.resume
@@ -71,7 +72,7 @@ class StorageViewModel(application: Application) : AndroidViewModel(application)
     fun clearAllCache() {
         if (_state.value.clearing) return
         viewModelScope.launch(Dispatchers.IO) {
-            _state.update { it.copy(clearing = true, statusMessage = "正在清理缓存…") }
+            _state.update { it.copy(clearing = true, statusMessage = getApplication<Application>().getString(R.string.storage_clearing)) }
             val appFreedBytes = coroutineScope {
                 val appDeferred = async { clearAppCacheDir() }
                 val kernelDeferred = async { clearKernelChatCache() }
@@ -91,9 +92,9 @@ class StorageViewModel(application: Application) : AndroidViewModel(application)
                     appCacheBytes = 0L,
                     statusMessage = when {
                         kernelOk ->
-                            "缓存已清理（应用临时 ${formatBytes(appBytes)}，聊天媒体已清除）"
+                            getApplication<Application>().getString(R.string.storage_cleared, formatBytes(appBytes))
                         else ->
-                            "应用临时已清理 ${formatBytes(appBytes)}，内核聊天缓存清理失败"
+                            getApplication<Application>().getString(R.string.storage_partial_clear, formatBytes(appBytes))
                     },
                 )
             }
