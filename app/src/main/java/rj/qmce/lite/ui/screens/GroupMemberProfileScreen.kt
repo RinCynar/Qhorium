@@ -25,8 +25,6 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.res.stringResource
-import rj.qmce.lite.R
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
@@ -65,7 +63,7 @@ fun GroupMemberProfileScreen(
     var avatarTarget by remember(member.entryIndex, member.uid, member.uin) {
         mutableStateOf<AvatarPreviewTarget?>(null)
     }
-    var saveLabel by remember { mutableStateOf("ä¿å­˜") }
+    var saveLabel by remember { mutableStateOf("保存") }
     val localAvatar = rj.qmce.lite.ui.components.AvatarUtils.resolveLocalAvatarFile(member.avatarPath)
     val avatarUrls = remember(member.uin) {
         member.uin.takeIf { it > 0L }?.let { uin ->
@@ -84,18 +82,18 @@ fun GroupMemberProfileScreen(
             media = target.media,
             onDismiss = {
                 avatarTarget = null
-                saveLabel = "ä¿å­˜"
+                saveLabel = "保存"
             },
             onSave = {
-                if (saveLabel != "æ­£åœ¨ä¿å­˜â€¦") {
+                if (saveLabel != "正在保存…") {
                     saveScope.launch {
-                        saveLabel = "æ­£åœ¨ä¿å­˜â€¦"
+                        saveLabel = "正在保存…"
                         val result = withContext(Dispatchers.IO) {
                             saver.saveImage(context, target.source)
                         }
                         saveLabel = result.fold(
-                            onSuccess = { "å·²ä¿å­˜" },
-                            onFailure = { "ä¿å­˜å¤±è´¥" },
+                            onSuccess = { "已保存" },
+                            onFailure = { "保存失败" },
                         )
                     }
                 }
@@ -107,7 +105,7 @@ fun GroupMemberProfileScreen(
 
     val listState = rememberTransformingLazyColumnState()
     val transformationSpec = rememberTransformationSpec()
-    val displayName = member.displayName.ifBlank { "ç¾¤æˆå‘˜" }
+    val displayName = member.displayName.ifBlank { "群成员" }
 
     QmceScreenScaffold(scrollState = listState) { contentPadding ->
         TransformingLazyColumn(
@@ -128,7 +126,7 @@ fun GroupMemberProfileScreen(
                                 media = ViewerMedia(
                                     key = "group-member-avatar:${member.uid}:${member.uin}:${member.entryIndex}",
                                     model = avatarModel,
-                                    description = "${displayName}çš„å¤´åƒ",
+                                    description = "${displayName}的头像",
                                 ),
                                 source = avatarSource,
                             )
@@ -155,7 +153,7 @@ fun GroupMemberProfileScreen(
                             if (avatarModel != null) {
                                 AsyncImage(
                                     model = avatarModel,
-                                    contentDescription = "${displayName}çš„å¤´åƒ",
+                                    contentDescription = "${displayName}的头像",
                                     modifier = Modifier
                                         .fillMaxSize()
                                         .clip(CircleShape),
@@ -185,7 +183,7 @@ fun GroupMemberProfileScreen(
                     onClick = {
                         copyMemberValue(
                             context,
-                            "QQå·",
+                            "QQ号",
                             member.uin.takeIf { it > 0L }?.toString() ?: member.uid,
                         )
                     },
@@ -197,44 +195,44 @@ fun GroupMemberProfileScreen(
                     colors = ButtonDefaults.filledTonalButtonColors(),
                     contentPadding = ButtonDefaults.ButtonWithLargeIconContentPadding,
                     icon = { Icon(Icons.Default.ContentCopy, contentDescription = null) },
-                ) { Text("å¤åˆ¶ QQ å·") }
+                ) { Text("复制 QQ 号") }
             }
             memberProfileField(
                 key = "member-profile-uin:${member.entryIndex}",
-                label = "QQå·",
-                value = member.uin.takeIf { it > 0L }?.toString() ?: "æœªçŸ¥",
+                label = "QQ号",
+                value = member.uin.takeIf { it > 0L }?.toString() ?: "未知",
                 transformationSpec = transformationSpec,
             )
             memberProfileField(
                 key = "member-profile-uid:${member.entryIndex}",
                 label = "UID",
-                value = member.uid.ifBlank { "æœªçŸ¥" },
+                value = member.uid.ifBlank { "未知" },
                 transformationSpec = transformationSpec,
             )
             memberProfileField(
                 key = "member-profile-card:${member.entryIndex}",
-                label = "ç¾¤åç‰‡",
-                value = member.cardName.ifBlank { "æœªè®¾ç½®" },
+                label = "群名片",
+                value = member.cardName.ifBlank { "未设置" },
                 transformationSpec = transformationSpec,
             )
             memberProfileField(
                 key = "member-profile-nick:${member.entryIndex}",
-                label = "æ˜µç§°",
-                value = member.nick.ifBlank { "æœªçŸ¥" },
+                label = "昵称",
+                value = member.nick.ifBlank { "未知" },
                 transformationSpec = transformationSpec,
             )
             member.memberLevel?.takeIf { it > 0 }?.let { level ->
                 memberProfileField(
                     key = "member-profile-level:${member.entryIndex}",
-                    label = "ç¾¤ç­‰çº§",
+                    label = "群等级",
                     value = "LV$level",
                     transformationSpec = transformationSpec,
                 )
             }
             memberProfileField(
                 key = "member-profile-group:${member.entryIndex}",
-                label = "ç¾¤å·",
-                value = groupCode.takeIf { it > 0L }?.toString() ?: "æœªçŸ¥",
+                label = "群号",
+                value = groupCode.takeIf { it > 0L }?.toString() ?: "未知",
                 transformationSpec = transformationSpec,
             )
         }
@@ -242,11 +240,11 @@ fun GroupMemberProfileScreen(
 }
 
 private fun GroupMemberRepository.Member.roleLabelForUi(): String = when (role.uppercase(Locale.ROOT)) {
-    "OWNER" -> "ç¾¤ä¸»"
-    "ADMIN" -> "ç®¡ç†å‘˜"
-    "MEMBER" -> "æˆå‘˜"
-    "STRANGER" -> "é™Œç”Ÿäºº"
-    else -> "ç¾¤æˆå‘˜"
+    "OWNER" -> "群主"
+    "ADMIN" -> "管理员"
+    "MEMBER" -> "成员"
+    "STRANGER" -> "陌生人"
+    else -> "群成员"
 }
 
 private fun copyMemberValue(context: Context, label: String, value: String) {

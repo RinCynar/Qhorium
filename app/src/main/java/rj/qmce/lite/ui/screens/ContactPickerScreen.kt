@@ -16,8 +16,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.layout.ContentScale
-import androidx.compose.ui.res.stringResource
-import rj.qmce.lite.R
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -39,7 +37,7 @@ import java.io.File
 
 @Composable
 fun ContactPickerScreen(
-    title: String = "è½¬å‘ç»™",
+    title: String = "转发给",
     runtime: AppRuntime? = null,
     contactsVm: ContactsViewModel,
     onSelect: (uid: String, uin: Long, name: String) -> Unit,

@@ -2949,7 +2949,7 @@ class ChatDetailViewModel(application: Application) : AndroidViewModel(applicati
             previousReadyState?.let(forwardDetailBackStack::addLast)
             _forwardDetailState.value = ForwardDetailState.Error(
                 forward.title,
-                "",
+                "聊天记录暂不可用",
                 R.string.chat_forward_error_unavailable,
             )
             return
@@ -2958,7 +2958,7 @@ class ChatDetailViewModel(application: Application) : AndroidViewModel(applicati
             previousReadyState?.let(forwardDetailBackStack::addLast)
             _forwardDetailState.value = ForwardDetailState.Error(
                 forward.title,
-                "",
+                "聊天记录标识无效",
                 R.string.chat_forward_error_invalid_id,
             )
             return
@@ -2979,7 +2979,7 @@ class ChatDetailViewModel(application: Application) : AndroidViewModel(applicati
                 )
                 _forwardDetailState.value = ForwardDetailState.Error(
                     forward.title,
-                    errMsg?.takeIf { it.isNotBlank() }.orEmpty(),
+                    errMsg?.takeIf { it.isNotBlank() } ?: "聊天记录暂不可用",
                     if (errMsg.isNullOrBlank()) R.string.chat_forward_error_unavailable else null,
                 )
                 return@loadForwardDetail
@@ -2993,7 +2993,7 @@ class ChatDetailViewModel(application: Application) : AndroidViewModel(applicati
         if (!requested && forwardDetailRequest.get() == requestId) {
             _forwardDetailState.value = ForwardDetailState.Error(
                 forward.title,
-                "",
+                "聊天记录暂不可用",
                 R.string.chat_forward_error_unavailable,
             )
         }

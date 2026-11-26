@@ -27,8 +27,6 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.res.stringResource
-import rj.qmce.lite.R
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
@@ -76,7 +74,7 @@ fun GroupInfoScreen(
     val saveScope = rememberCoroutineScope()
     val mediaStoreSaver = remember { MediaStoreSaver() }
     var avatarTarget by remember(groupCode) { mutableStateOf<AvatarPreviewTarget?>(null) }
-    var saveLabel by remember { mutableStateOf("ä¿å­˜") }
+    var saveLabel by remember { mutableStateOf("保存") }
     val localAvatar = avatarPath.removePrefix("file://")
         .takeIf { it.isNotBlank() }
         ?.let(::File)
@@ -99,18 +97,18 @@ fun GroupInfoScreen(
             media = target.media,
             onDismiss = {
                 avatarTarget = null
-                saveLabel = "ä¿å­˜"
+                saveLabel = "保存"
             },
             onSave = {
-                if (saveLabel != "æ­£åœ¨ä¿å­˜â€¦") {
+                if (saveLabel != "正在保存…") {
                     saveScope.launch {
-                        saveLabel = "æ­£åœ¨ä¿å­˜â€¦"
+                        saveLabel = "正在保存…"
                         val result = withContext(Dispatchers.IO) {
                             mediaStoreSaver.saveImage(context, target.source)
                         }
                         saveLabel = result.fold(
-                            onSuccess = { "å·²ä¿å­˜" },
-                            onFailure = { "ä¿å­˜å¤±è´¥" },
+                            onSuccess = { "已保存" },
+                            onFailure = { "保存失败" },
                         )
                     }
                 }
@@ -136,7 +134,7 @@ fun GroupInfoScreen(
                         .padding(vertical = 2.dp),
                     transformation = SurfaceTransformation(transformationSpec),
                 ) {
-                    Icon(Icons.Default.Refresh, contentDescription = "åˆ·æ–°ç¾¤èµ„æ–™")
+                    Icon(Icons.Default.Refresh, contentDescription = "刷新群资料")
                 }
             }
             item(key = "group-info-header") {
@@ -165,7 +163,7 @@ fun GroupInfoScreen(
                                                 media = ViewerMedia(
                                                     key = "group-avatar:$groupCode",
                                                     model = avatarModel,
-                                                    description = "ç¾¤å¤´åƒ",
+                                                    description = "群头像",
                                                 ),
                                                 source = avatarSource,
                                             )
@@ -175,7 +173,7 @@ fun GroupInfoScreen(
                             contentAlignment = Alignment.Center,
                         ) {
                             Text(
-                                state.detail?.groupName?.firstOrNull()?.toString() ?: "ç¾¤",
+                                state.detail?.groupName?.firstOrNull()?.toString() ?: "群",
                                 style = MaterialTheme.typography.titleLarge,
                                 fontWeight = FontWeight.Bold,
                                 color = MaterialTheme.colorScheme.primary,
@@ -183,14 +181,14 @@ fun GroupInfoScreen(
                             if (avatarModel != null) {
                                 AsyncImage(
                                     model = avatarModel,
-                                    contentDescription = "ç¾¤å¤´åƒ",
+                                    contentDescription = "群头像",
                                     modifier = Modifier.fillMaxSize().clip(CircleShape),
                                     contentScale = ContentScale.Crop,
                                 )
                             }
                         }
                         Text(
-                            state.detail?.groupName?.takeIf { it.isNotBlank() } ?: "ç¾¤èµ„æ–™",
+                            state.detail?.groupName?.takeIf { it.isNotBlank() } ?: "群资料",
                             style = MaterialTheme.typography.titleSmall,
                             fontWeight = FontWeight.SemiBold,
                             textAlign = TextAlign.Center,
@@ -199,7 +197,7 @@ fun GroupInfoScreen(
                             modifier = Modifier.padding(top = 8.dp),
                         )
                         Text(
-                            "ç¾¤å·ï¼š$groupCode",
+                            "群号：$groupCode",
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                         )
@@ -208,7 +206,7 @@ fun GroupInfoScreen(
             }
             item(key = "group-info-actions-header") {
                 QmceListHeader(
-                    text = "æ“ä½œ",
+                    text = "操作",
                     modifier = Modifier.transformedHeight(this, transformationSpec),
                     transformation = SurfaceTransformation(transformationSpec),
                 )
@@ -224,7 +222,7 @@ fun GroupInfoScreen(
                     colors = ButtonDefaults.filledVariantButtonColors(),
                     contentPadding = ButtonDefaults.ButtonWithLargeIconContentPadding,
                     icon = { Icon(Icons.Default.Group, contentDescription = null) },
-                ) { Text("ç¾¤æˆå‘˜") }
+                ) { Text("群成员") }
             }
             if (state.detail?.cmdUinPrivilege == MemberRole.OWNER ||
                 state.detail?.cmdUinPrivilege == MemberRole.ADMIN
@@ -240,7 +238,7 @@ fun GroupInfoScreen(
                         colors = ButtonDefaults.filledTonalButtonColors(),
                         contentPadding = ButtonDefaults.ButtonWithLargeIconContentPadding,
                         icon = { Icon(Icons.Default.Group, contentDescription = null) },
-                    ) { Text("ç¾¤ç®¡ç†") }
+                    ) { Text("群管理") }
                 }
             }
             if (state.loading && state.detail == null) {
@@ -269,23 +267,23 @@ fun GroupInfoScreen(
                 }
             }
             state.detail?.let { detail ->
-                groupField(transformationSpec, "ç¾¤å", detail.groupName.orEmpty())
-                groupField(transformationSpec, "ç¾¤åç‰‡", detail.remarkName.orEmpty().ifBlank { "æœªè®¾ç½®" })
-                groupField(transformationSpec, "æˆå‘˜", "${detail.memberNum}/${detail.maxMemberNum}")
-                groupField(transformationSpec, "ç¾¤ä¸» UID", detail.ownerUid.orEmpty().ifBlank { "æœªçŸ¥" })
+                groupField(transformationSpec, "群名", detail.groupName.orEmpty())
+                groupField(transformationSpec, "群名片", detail.remarkName.orEmpty().ifBlank { "未设置" })
+                groupField(transformationSpec, "成员", "${detail.memberNum}/${detail.maxMemberNum}")
+                groupField(transformationSpec, "群主 UID", detail.ownerUid.orEmpty().ifBlank { "未知" })
                 groupField(
                     transformationSpec,
-                    "ç¾¤æƒé™",
-                    detail.cmdUinPrivilege?.name?.let(::groupRoleLabel) ?: "æœªçŸ¥",
+                    "群权限",
+                    detail.cmdUinPrivilege?.name?.let(::groupRoleLabel) ?: "未知",
                 )
-                groupField(transformationSpec, "å…¨å‘˜ç¦è¨€", if (detail.shutUpAllTimestamp > 0) "å·²å¼€å¯" else "æœªå¼€å¯")
+                groupField(transformationSpec, "全员禁言", if (detail.shutUpAllTimestamp > 0) "已开启" else "未开启")
                 if (detail.groupMemo.orEmpty().isNotBlank()) {
-                    groupField(transformationSpec, "ç¾¤ç®€ä»‹", detail.groupMemo.orEmpty())
+                    groupField(transformationSpec, "群简介", detail.groupMemo.orEmpty())
                 }
             }
             item(key = "group-bulletin-title") {
                 QmceListHeader(
-                    text = "ç¾¤å…¬å‘Š",
+                    text = "群公告",
                     modifier = Modifier.transformedHeight(this, transformationSpec),
                     transformation = SurfaceTransformation(transformationSpec),
                 )
@@ -303,7 +301,7 @@ fun GroupInfoScreen(
             } else if (state.bulletins.isEmpty()) {
                 item(key = "group-bulletin-empty") {
                     Text(
-                        state.bulletinError ?: "æš‚æ— æ´»åŠ¨ç¾¤å…¬å‘Š",
+                        state.bulletinError ?: "暂无活动群公告",
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                         textAlign = TextAlign.Center,
@@ -325,12 +323,12 @@ fun GroupInfoScreen(
                         ) {
                             Column(Modifier.padding(horizontal = 12.dp, vertical = 8.dp)) {
                                 Text(
-                                    if (bulletin.pinned) "ç½®é¡¶å…¬å‘Š" else "ç¾¤å…¬å‘Š",
+                                    if (bulletin.pinned) "置顶公告" else "群公告",
                                     style = MaterialTheme.typography.labelMedium,
                                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                                 )
                                 Text(
-                                    bulletin.text.ifBlank { "è¯¥å…¬å‘Šæ²¡æœ‰å¯æ˜¾ç¤ºçš„æ–‡å­—å†…å®¹" },
+                                    bulletin.text.ifBlank { "该公告没有可显示的文字内容" },
                                     style = MaterialTheme.typography.bodySmall,
                                     modifier = Modifier.padding(top = 3.dp),
                                 )
@@ -350,10 +348,10 @@ fun GroupInfoScreen(
 }
 
 private fun groupRoleLabel(role: String): String = when (role.uppercase(Locale.ROOT)) {
-    "OWNER" -> "ç¾¤ä¸»"
-    "ADMIN" -> "ç®¡ç†å‘˜"
-    "MEMBER" -> "æˆå‘˜"
-    "STRANGER" -> "é™Œç”Ÿäºº"
+    "OWNER" -> "群主"
+    "ADMIN" -> "管理员"
+    "MEMBER" -> "成员"
+    "STRANGER" -> "陌生人"
     else -> role
 }
 
@@ -380,10 +378,10 @@ private fun androidx.wear.compose.foundation.lazy.TransformingLazyColumnItemScop
                 .padding(horizontal = 16.dp, vertical = 5.dp),
         ) {
             Text(label, color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.labelMedium)
-            Text(value.ifBlank { "æœªçŸ¥" }, style = MaterialTheme.typography.bodySmall, maxLines = 3, overflow = TextOverflow.Ellipsis)
+            Text(value.ifBlank { "未知" }, style = MaterialTheme.typography.bodySmall, maxLines = 3, overflow = TextOverflow.Ellipsis)
         }
 }
 
 private fun bulletinTimeText(seconds: Int): String = runCatching {
-    TimeUtils.formatMonthDayHourMinute(seconds.toLong()).ifBlank { "æœªçŸ¥æ—¶é—´" }
-}.getOrDefault("æœªçŸ¥æ—¶é—´")
+    TimeUtils.formatMonthDayHourMinute(seconds.toLong()).ifBlank { "未知时间" }
+}.getOrDefault("未知时间")
