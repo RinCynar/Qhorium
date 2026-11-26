@@ -50,6 +50,7 @@ import coil3.compose.AsyncImage
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import rj.qmce.lite.R
 import rj.qmce.lite.data.media.MediaStoreSaver
 import rj.qmce.lite.ui.wear.QmceListHeader
 import rj.qmce.lite.viewmodel.GroupInfoState
@@ -74,7 +75,10 @@ fun GroupInfoScreen(
     val saveScope = rememberCoroutineScope()
     val mediaStoreSaver = remember { MediaStoreSaver() }
     var avatarTarget by remember(groupCode) { mutableStateOf<AvatarPreviewTarget?>(null) }
-    var saveLabel by remember { mutableStateOf("保存") }
+    val saveText = context.getString(R.string.group_info_save)
+    val savingText = context.getString(R.string.group_info_saving)
+    val avatarDescription = context.getString(R.string.group_info_avatar)
+    var saveLabel by remember { mutableStateOf(saveText) }
     val localAvatar = avatarPath.removePrefix("file://")
         .takeIf { it.isNotBlank() }
         ?.let(::File)
@@ -97,18 +101,18 @@ fun GroupInfoScreen(
             media = target.media,
             onDismiss = {
                 avatarTarget = null
-                saveLabel = "保存"
+                saveLabel = saveText
             },
             onSave = {
-                if (saveLabel != "正在保存…") {
+                if (saveLabel != savingText) {
                     saveScope.launch {
-                        saveLabel = "正在保存…"
+                        saveLabel = savingText
                         val result = withContext(Dispatchers.IO) {
                             mediaStoreSaver.saveImage(context, target.source)
                         }
                         saveLabel = result.fold(
-                            onSuccess = { "已保存" },
-                            onFailure = { "保存失败" },
+                            onSuccess = { context.getString(R.string.group_info_saved) },
+                            onFailure = { context.getString(R.string.group_info_save_failed) },
                         )
                     }
                 }
@@ -134,7 +138,7 @@ fun GroupInfoScreen(
                         .padding(vertical = 2.dp),
                     transformation = SurfaceTransformation(transformationSpec),
                 ) {
-                    Icon(Icons.Default.Refresh, contentDescription = "刷新群资料")
+                    Icon(Icons.Default.Refresh, contentDescription = context.getString(R.string.group_info_refresh))
                 }
             }
             item(key = "group-info-header") {
@@ -163,7 +167,7 @@ fun GroupInfoScreen(
                                                 media = ViewerMedia(
                                                     key = "group-avatar:$groupCode",
                                                     model = avatarModel,
-                                                    description = "群头像",
+                                                    description = avatarDescription,
                                                 ),
                                                 source = avatarSource,
                                             )
@@ -181,7 +185,7 @@ fun GroupInfoScreen(
                             if (avatarModel != null) {
                                 AsyncImage(
                                     model = avatarModel,
-                                    contentDescription = "群头像",
+                                    contentDescription = avatarDescription,
                                     modifier = Modifier.fillMaxSize().clip(CircleShape),
                                     contentScale = ContentScale.Crop,
                                 )
@@ -206,7 +210,7 @@ fun GroupInfoScreen(
             }
             item(key = "group-info-actions-header") {
                 QmceListHeader(
-                    text = "操作",
+                    text = context.getString(R.string.group_info_actions),
                     modifier = Modifier.transformedHeight(this, transformationSpec),
                     transformation = SurfaceTransformation(transformationSpec),
                 )
@@ -222,7 +226,7 @@ fun GroupInfoScreen(
                     colors = ButtonDefaults.filledVariantButtonColors(),
                     contentPadding = ButtonDefaults.ButtonWithLargeIconContentPadding,
                     icon = { Icon(Icons.Default.Group, contentDescription = null) },
-                ) { Text("群成员") }
+                ) { Text(context.getString(R.string.group_info_members)) }
             }
             if (state.detail?.cmdUinPrivilege == MemberRole.OWNER ||
                 state.detail?.cmdUinPrivilege == MemberRole.ADMIN
@@ -238,7 +242,7 @@ fun GroupInfoScreen(
                         colors = ButtonDefaults.filledTonalButtonColors(),
                         contentPadding = ButtonDefaults.ButtonWithLargeIconContentPadding,
                         icon = { Icon(Icons.Default.Group, contentDescription = null) },
-                    ) { Text("群管理") }
+                    ) { Text(context.getString(R.string.group_info_management)) }
                 }
             }
             if (state.loading && state.detail == null) {

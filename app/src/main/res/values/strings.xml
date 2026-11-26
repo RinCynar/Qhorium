@@ -1,4 +1,13 @@
 <resources>
+    <string name="group_info_save">保存</string>
+    <string name="group_info_saving">正在保存…</string>
+    <string name="group_info_saved">已保存</string>
+    <string name="group_info_save_failed">保存失败</string>
+    <string name="group_info_refresh">刷新群资料</string>
+    <string name="group_info_avatar">群头像</string>
+    <string name="group_info_members">群成员</string>
+    <string name="group_info_management">群管理</string>
+    <string name="group_info_actions">操作</string>
     <string name="bg_wear_header">手表</string>
     <string name="bg_live_updates">实时更新</string>
     <string name="emotion_emoji_fallback">表情 %1$d</string>
