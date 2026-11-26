@@ -646,6 +646,8 @@
     <string name="qzone_loading_posts">Loading posts…</string>
     <string name="qzone_load_failed">Failed to load posts. Retry</string>
     <string name="qzone_network_timeout">Network timeout</string>
+    <string name="qzone_error_separator">: </string>
+    <string name="qzone_forwarded_content">Forwarded content: </string>
     <string name="my_status_switch_success">Account switched</string>
     <string name="my_status_switch_failed">Failed to switch account. Retry</string>
     <string name="my_status_login_failed">Login failed. Retry</string>

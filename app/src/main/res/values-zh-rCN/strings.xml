@@ -646,6 +646,8 @@
     <string name="qzone_loading_posts">正在加载空间动态…</string>
     <string name="qzone_load_failed">加载失败，请重试</string>
     <string name="qzone_network_timeout">网络超时</string>
+    <string name="qzone_error_separator">： </string>
+    <string name="qzone_forwarded_content">转发内容： </string>
     <string name="my_status_switch_success">切换成功</string>
     <string name="my_status_switch_failed">切换失败，请重试</string>
     <string name="my_status_login_failed">登录失败，请重试</string>

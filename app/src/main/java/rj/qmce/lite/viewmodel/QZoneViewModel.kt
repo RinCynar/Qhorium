@@ -598,7 +598,8 @@ class QZoneViewModel : ViewModel() {
             } catch (e: Exception) {
                 if (e is CancellationException) throw e
                 Log.e(TAG, "loadFeeds error", e)
-                val msg = BaseApplication.getContext().getString(R.string.qzone_load_failed) + ": " +
+                val msg = BaseApplication.getContext().getString(R.string.qzone_load_failed) +
+                    BaseApplication.getContext().getString(R.string.qzone_error_separator) +
                     (e.message ?: BaseApplication.getContext().getString(R.string.qzone_network_timeout))
                 _statusText.value = msg
                 _feedError.value = msg

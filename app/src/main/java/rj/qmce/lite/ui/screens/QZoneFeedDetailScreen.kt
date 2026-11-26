@@ -78,10 +78,10 @@ fun QZoneFeedDetailScreen(
     val feed = feeds.firstOrNull { it.feedId == feedId } ?: initialFeed
     val context = LocalContext.current
     val shareText = buildString {
-        append(feed.nick.ifBlank { "QQ" })
+        append(feed.nick.ifBlank { context.getString(R.string.qzone_default_user) })
         if (feed.content.isNotBlank()) append(": ").append(feed.content)
         feed.forward?.content?.takeIf { it.isNotBlank() }?.let {
-            append("\n\n").append(it)
+            append("\n\n").append(context.getString(R.string.qzone_forwarded_content)).append(it)
         }
     }
     var gallery by remember(feed.feedId) { mutableStateOf<List<ViewerMedia>>(emptyList()) }

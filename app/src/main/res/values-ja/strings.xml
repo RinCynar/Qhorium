@@ -646,6 +646,8 @@
     <string name="qzone_loading_posts">投稿を読み込み中…</string>
     <string name="qzone_load_failed">投稿を読み込めません。再試行してください</string>
     <string name="qzone_network_timeout">ネットワークがタイムアウトしました</string>
+    <string name="qzone_error_separator">: </string>
+    <string name="qzone_forwarded_content">転送内容: </string>
     <string name="my_status_switch_success">アカウントを切り替えました</string>
     <string name="my_status_switch_failed">アカウントを切り替えられません。再試行してください</string>
     <string name="my_status_login_failed">ログインに失敗しました。再試行してください</string>
