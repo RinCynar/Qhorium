@@ -286,16 +286,6 @@ class QmceApplication : WatchApplicationDelegate(), SingletonImageLoader.Factory
 
     override fun onCreate() {
         super.onCreate()
-        val selectedLanguage = getSharedPreferences(
-            SettingsViewModel.PREFERENCES_NAME,
-            MODE_PRIVATE,
-        ).getString("app_language", SettingsViewModel.LANGUAGE_SYSTEM)
-            ?: SettingsViewModel.LANGUAGE_SYSTEM
-        androidx.appcompat.app.AppCompatDelegate.setApplicationLocales(
-            androidx.core.os.LocaleListCompat.forLanguageTags(
-                if (selectedLanguage == SettingsViewModel.LANGUAGE_SYSTEM) "" else selectedLanguage,
-            ),
-        )
         SettingsViewModel.applyDiagnosticFlags(this)
         QmceLog.d("QMCE", "onCreate start")
         runCatching { KernelBridge.ensureEarlyNativeBootstrap() }

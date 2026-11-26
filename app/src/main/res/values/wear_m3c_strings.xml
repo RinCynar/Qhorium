@@ -1,39 +1,36 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="wear_m3c_time_picker_hour">Hour</string>
-    <string name="wear_m3c_time_picker_minute">Minute</string>
-    <string name="wear_m3c_time_picker_second">Second</string>
-    <string name="wear_m3c_time_picker_period">Period</string>
-    <string name="wear_m3c_time_picker_heading">Scroll to set time</string>
-    <string name="wear_m3c_date_picker_day">Day</string>
-    <string name="wear_m3c_date_picker_month">Month</string>
-    <string name="wear_m3c_date_picker_year">Year</string>
-    <string name="wear_m3c_date_picker_heading">Scroll to set date</string>
-    <string name="wear_m3c_picker_click_to_adjust_hint">Adjust the value</string>
-    <string name="wear_m3c_picker_click_to_select_hint">Select the value</string>
-    <string name="wear_m3c_picker_confirm_button_content_description">Confirm</string>
-    <string name="wear_m3c_picker_next_button_content_description">Next</string>
-    <string name="wear_m3c_slider_decrease_content_description">Decrease</string>
-    <string name="wear_m3c_slider_increase_content_description">Increase</string>
-    <string name="wear_m3c_alert_dialog_content_description_confirm_button">Confirm</string>
-    <string name="wear_m3c_alert_dialog_content_description_dismiss_button">Dismiss</string>
-    <string name="wear_m3c_open_on_phone">Check your phone</string>
-    <string name="wear_m3c_open_on_phone_icon_content_description">Check your phone icon</string>
+    <string name="wear_m3c_time_picker_hour">小时</string>
+    <string name="wear_m3c_time_picker_minute">分钟</string>
+    <string name="wear_m3c_time_picker_second">秒</string>
+    <string name="wear_m3c_time_picker_period">时段</string>
+    <string name="wear_m3c_time_picker_heading">滚动设置时间</string>
+    <string name="wear_m3c_date_picker_day">日</string>
+    <string name="wear_m3c_date_picker_month">月</string>
+    <string name="wear_m3c_date_picker_year">年</string>
+    <string name="wear_m3c_date_picker_heading">滚动设置日期</string>
+    <string name="wear_m3c_picker_click_to_adjust_hint">调整数值</string>
+    <string name="wear_m3c_picker_click_to_select_hint">选择数值</string>
+    <string name="wear_m3c_picker_confirm_button_content_description">确认</string>
+    <string name="wear_m3c_picker_next_button_content_description">下一步</string>
+    <string name="wear_m3c_slider_decrease_content_description">减小</string>
+    <string name="wear_m3c_slider_increase_content_description">增大</string>
+    <string name="wear_m3c_alert_dialog_content_description_confirm_button">确认</string>
+    <string name="wear_m3c_alert_dialog_content_description_dismiss_button">关闭</string>
+    <string name="wear_m3c_open_on_phone">在手机上查看</string>
+    <string name="wear_m3c_open_on_phone_icon_content_description">在手机上查看图标</string>
     <plurals name="wear_m3c_time_picker_hours_content_description">
-        <item quantity="one">%d hour</item>
-        <item quantity="other">%d hours</item>
+        <item quantity="other">%d 小时</item>
     </plurals>
     <plurals name="wear_m3c_time_picker_minutes_content_description">
-        <item quantity="one">%d minute</item>
-        <item quantity="other">%d minutes</item>
+        <item quantity="other">%d 分钟</item>
     </plurals>
     <plurals name="wear_m3c_time_picker_seconds_content_description">
-        <item quantity="one">%d second</item>
-        <item quantity="other">%d seconds</item>
+        <item quantity="other">%d 秒</item>
     </plurals>
     <string name="wear_m3c_date_picker_content_description">%1$s, %2$d</string>
-    <string name="wear_m3c_capital_on_state_description">ON</string>
-    <string name="wear_m3c_capital_off_state_description">OFF</string>
-    <string name="wear_m3c_checked_state_description">checked</string>
-    <string name="wear_m3c_not_checked_state_description">not checked</string>
+    <string name="wear_m3c_capital_on_state_description">开启</string>
+    <string name="wear_m3c_capital_off_state_description">关闭</string>
+    <string name="wear_m3c_checked_state_description">已选中</string>
+    <string name="wear_m3c_not_checked_state_description">未选中</string>
 </resources>

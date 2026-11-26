@@ -69,7 +69,7 @@
         <activity
             android:name=".ui.CrashActivity"
             android:exported="false"
-            android:label="Crash"
+            android:label="@string/crash_title"
             android:theme="@android:style/Theme.NoTitleBar" />
         <activity
             android:name=".ui.call.QmceCallActivity"
