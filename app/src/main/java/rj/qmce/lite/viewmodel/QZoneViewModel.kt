@@ -19,6 +19,8 @@ import rj.qmce.lite.data.cache.SwrSnapshotManager
 import rj.qmce.lite.data.qzone.QZoneFeedRepository
 import rj.qmce.lite.data.qzone.QZoneMediaRepository
 import rj.qmce.lite.data.qzone.QZoneWriteRepository
+import rj.qmce.lite.R
+import com.tencent.qphone.base.util.BaseApplication
 import java.util.UUID
 
 class QZoneViewModel : ViewModel() {
@@ -211,7 +213,7 @@ class QZoneViewModel : ViewModel() {
         synchronized(emptyRetryLock) {
             if (emptyRefreshAttempts >= MAX_EMPTY_REFRESH_RETRIES) {
                 Log.d(TAG, "empty feed refresh retry budget exhausted; keeping empty state")
-                _statusText.value = "暂无动态"
+                _statusText.value = BaseApplication.getContext().getString(R.string.qzone_empty)
                 _loading.value = false
                 loaded = true
                 return
@@ -219,7 +221,7 @@ class QZoneViewModel : ViewModel() {
             if (emptyRetryJob?.isActive == true) return
             emptyRefreshAttempts++
             val attempt = emptyRefreshAttempts
-            _statusText.value = "加载空间动态..."
+            _statusText.value = BaseApplication.getContext().getString(R.string.qzone_loading_posts)
             _loading.value = true
             emptyRetryJob = viewModelScope.launch(Dispatchers.IO) {
                 delay(EMPTY_REFRESH_RETRY_DELAY_MS)
@@ -248,35 +250,38 @@ class QZoneViewModel : ViewModel() {
     }
 
     fun publishText(text: String) {
+        val ctx = appContext ?: BaseApplication.getContext()
         if (_publishState.value is PublishState.Publishing) return
         val content = text.trim()
         if (content.isBlank()) {
-            _operationStatus.value = "动态内容不能为空"
-            _publishState.value = PublishState.Failed("动态内容不能为空")
+            _operationStatus.value = ctx.getString(R.string.qzone_content_required)
+            _publishState.value = PublishState.Failed(ctx.getString(R.string.qzone_content_required))
             return
         }
         viewModelScope.launch(Dispatchers.IO) {
-            _operationStatus.value = "正在发表动态…"
+            _operationStatus.value = ctx.getString(R.string.qzone_publishing)
             _publishState.value = PublishState.Publishing
             qZoneWriteRepository.publishText(content).onSuccess {
-                _operationStatus.value = "动态已发送"
+                _operationStatus.value = ctx.getString(R.string.qzone_published)
                 _publishState.value = PublishState.Succeeded
                 delay(1200)
                 loadFeeds(forceRefresh = true)
             }.onFailure { error ->
                 Log.e(TAG, "publishText failed", error)
-                _operationStatus.value = "发表失败：${error.message ?: "未知错误"}"
-                _publishState.value = PublishState.Failed(error.message ?: "未知错误")
+                val message = error.message ?: ctx.getString(R.string.qzone_unknown_error)
+                _operationStatus.value = ctx.getString(R.string.qzone_publish_error, message)
+                _publishState.value = PublishState.Failed(message)
             }
         }
     }
 
     fun publishImages(context: Context, text: String, uris: List<Uri>) {
+        val ctx = context
         if (_publishState.value is PublishState.Publishing) return
         val content = text.trim()
         if (content.isBlank() && uris.isEmpty()) {
-            _operationStatus.value = "动态内容不能为空"
-            _publishState.value = PublishState.Failed("动态内容不能为空")
+            _operationStatus.value = ctx.getString(R.string.qzone_content_required)
+            _publishState.value = PublishState.Failed(ctx.getString(R.string.qzone_content_required))
             return
         }
         if (uris.isEmpty()) {
@@ -284,17 +289,18 @@ class QZoneViewModel : ViewModel() {
             return
         }
         viewModelScope.launch(Dispatchers.IO) {
-            _operationStatus.value = "正在准备图片…"
+            _operationStatus.value = ctx.getString(R.string.qzone_preparing_image)
             _publishState.value = PublishState.Publishing
             qZoneWriteRepository.publishImages(context, content, uris).onSuccess {
-                _operationStatus.value = "动态已发送"
+                _operationStatus.value = ctx.getString(R.string.qzone_published)
                 _publishState.value = PublishState.Succeeded
                 delay(2500)
                 loadFeeds(forceRefresh = true)
             }.onFailure { error ->
                 Log.e(TAG, "publishImages failed", error)
-                _operationStatus.value = "图片动态失败：${error.message ?: "未知错误"}"
-                _publishState.value = PublishState.Failed(error.message ?: "未知错误")
+                val message = error.message ?: ctx.getString(R.string.qzone_unknown_error)
+                _operationStatus.value = ctx.getString(R.string.qzone_image_error, message)
+                _publishState.value = PublishState.Failed(message)
             }
         }
     }
@@ -319,13 +325,14 @@ class QZoneViewModel : ViewModel() {
     }
 
     fun deleteFeed(feedId: String) {
+        val ctx = appContext ?: BaseApplication.getContext()
         if (_deleteState.value is DeleteState.Submitting || _deleteState.value is DeleteState.Refreshing) {
             return
         }
         val data = synchronized(feedDataById) { feedDataById[feedId] }
         if (data == null) {
-            _operationStatus.value = "动态数据尚未准备好，请稍后重试"
-            _deleteState.value = DeleteState.Failed("动态数据尚未准备好，请稍后重试")
+            _operationStatus.value = ctx.getString(R.string.qzone_data_not_ready)
+            _deleteState.value = DeleteState.Failed(ctx.getString(R.string.qzone_data_not_ready))
             return
         }
         val authorUin = runCatching { data.cellUserInfo?.user?.uin?.toString() }
@@ -333,15 +340,15 @@ class QZoneViewModel : ViewModel() {
             ?.toLongOrNull()
             ?: runCatching { data.owner_uin.toString().toLongOrNull() }.getOrNull()
         if (authorUin == null || authorUin != UinUtils.b()) {
-            _operationStatus.value = "只能删除自己发表的动态"
-            _deleteState.value = DeleteState.Failed("当前动态不属于此账号")
+            _operationStatus.value = ctx.getString(R.string.qzone_cannot_delete_other)
+            _deleteState.value = DeleteState.Failed(ctx.getString(R.string.qzone_cannot_delete_other))
             return
         }
         viewModelScope.launch(Dispatchers.IO) {
-            _operationStatus.value = "正在提交删除请求…"
+            _operationStatus.value = ctx.getString(R.string.qzone_delete_submitting)
             _deleteState.value = DeleteState.Submitting
             qZoneWriteRepository.deleteFeed(data).onSuccess {
-                _operationStatus.value = "删除请求已提交，正在刷新确认…"
+                _operationStatus.value = ctx.getString(R.string.qzone_delete_refreshing)
                 _deleteState.value = DeleteState.Refreshing
                 delay(1500)
                 loadFeeds(forceRefresh = true)
@@ -350,35 +357,37 @@ class QZoneViewModel : ViewModel() {
                     delay(250)
                 }
                 if (_feeds.value.none { it.feedId == feedId }) {
-                    _operationStatus.value = "动态已删除"
+                    _operationStatus.value = ctx.getString(R.string.qzone_deleted)
                     _deleteState.value = DeleteState.Confirmed
                 } else {
-                    _operationStatus.value = "删除请求已提交，但暂未从动态流确认"
+                    _operationStatus.value = ctx.getString(R.string.qzone_delete_not_confirmed)
                     _deleteState.value = DeleteState.Unconfirmed
                 }
             }.onFailure { error ->
                 Log.e(TAG, "deleteFeed failed", error)
-                val message = error.message ?: "未知错误"
-                _operationStatus.value = "删除失败：$message"
+                val message = error.message ?: ctx.getString(R.string.qzone_unknown_error)
+                _operationStatus.value = ctx.getString(R.string.qzone_delete_failed, message)
                 _deleteState.value = DeleteState.Failed(message)
             }
         }
     }
 
     fun saveImage(context: Context, sourceUrl: String) {
+        val ctx = context
         viewModelScope.launch(Dispatchers.IO) {
-            _operationStatus.value = "正在保存图片…"
+            _operationStatus.value = ctx.getString(R.string.qzone_save_image_progress)
             qZoneMediaRepository.saveImage(context, sourceUrl).onSuccess {
-                _operationStatus.value = "图片已保存到图库"
+                _operationStatus.value = ctx.getString(R.string.qzone_image_saved)
             }.onFailure { error ->
-                _operationStatus.value = "保存失败：${error.message ?: "未知错误"}"
+                _operationStatus.value = ctx.getString(R.string.qzone_save_image_failed, error.message ?: ctx.getString(R.string.qzone_unknown_error))
             }
         }
     }
 
     fun prepareCommentReply(feedId: String, comment: FeedComment): Boolean {
+        val ctx = appContext ?: BaseApplication.getContext()
         if (comment.id.isBlank() || comment.authorUin.toLongOrNull() == null) {
-            _operationStatus.value = "这条评论暂时无法回复"
+            _operationStatus.value = ctx.getString(R.string.qzone_reply_unavailable)
             return false
         }
         _commentReplyTarget.value = CommentReplyTarget(
@@ -399,22 +408,23 @@ class QZoneViewModel : ViewModel() {
     }
 
     fun comment(feedId: String, text: String, replyTarget: CommentReplyTarget? = null) {
+        val ctx = appContext ?: BaseApplication.getContext()
         if (_commentSendState.value is CommentSendState.Sending) return
         val content = text.trim()
         if (content.isBlank()) {
-            _operationStatus.value = "评论内容不能为空"
-            _commentSendState.value = CommentSendState.Failed("评论内容不能为空")
+            _operationStatus.value = ctx.getString(R.string.qzone_comment_required)
+            _commentSendState.value = CommentSendState.Failed(ctx.getString(R.string.qzone_comment_required))
             return
         }
         val data = synchronized(feedDataById) { feedDataById[feedId] }
         if (data == null) {
-            _operationStatus.value = "动态数据尚未准备好，请稍后重试"
-            _commentSendState.value = CommentSendState.Failed("动态数据尚未准备好，请稍后重试")
+            _operationStatus.value = ctx.getString(R.string.qzone_data_not_ready)
+            _commentSendState.value = CommentSendState.Failed(ctx.getString(R.string.qzone_data_not_ready))
             return
         }
         viewModelScope.launch(Dispatchers.IO) {
             val target = replyTarget?.takeIf { it.feedId == feedId }
-            _operationStatus.value = if (target == null) "正在发送评论…" else "正在回复 ${target.targetName}…"
+            _operationStatus.value = if (target == null) ctx.getString(R.string.qzone_sending_comment) else ctx.getString(R.string.qzone_replying, target.targetName)
             _commentSendState.value = CommentSendState.Sending
             val result = if (target == null) {
                 qZoneWriteRepository.comment(data, content)
@@ -435,37 +445,39 @@ class QZoneViewModel : ViewModel() {
                             comments = item.comments + FeedComment(
                                 id = "local:${UUID.randomUUID()}",
                                 authorUin = "",
-                                author = "我",
+                                author = ctx.getString(R.string.qzone_me),
                                 text = content,
                             ),
                         ) else item.copy(
                             commentCount = item.commentCount + 1,
                             comments = item.comments.map { comment ->
                                 if (comment.id == target.commentId) {
-                                    comment.copy(replies = comment.replies + FeedReply("我", content))
+                                    comment.copy(replies = comment.replies + FeedReply(ctx.getString(R.string.qzone_me), content))
                                 } else comment
                             },
                         )
                     } else item
                 }
                 _commentReplyTarget.value = null
-                _operationStatus.value = if (target == null) "评论已发送" else "回复已发送"
+                _operationStatus.value = if (target == null) ctx.getString(R.string.qzone_comment_sent) else ctx.getString(R.string.qzone_reply_sent)
                 _commentSendState.value = CommentSendState.Succeeded
                 delay(1200)
                 loadFeeds(forceRefresh = true)
             }.onFailure { error ->
                 Log.e(TAG, "comment failed", error)
-                _operationStatus.value = "评论失败：${error.message ?: "未知错误"}"
-                _commentSendState.value = CommentSendState.Failed(error.message ?: "未知错误")
+                val message = error.message ?: ctx.getString(R.string.qzone_unknown_error)
+                _operationStatus.value = ctx.getString(R.string.qzone_comment_failed, message)
+                _commentSendState.value = CommentSendState.Failed(message)
             }
         }
     }
 
     fun toggleLike(feedId: String) {
+        val ctx = appContext ?: BaseApplication.getContext()
         val data = synchronized(feedDataById) { feedDataById[feedId] }
         val like = data?.likeInfo
         if (data == null || like == null) {
-            _operationStatus.value = "动态数据尚未准备好，请稍后重试"
+            _operationStatus.value = ctx.getString(R.string.qzone_data_not_ready)
             return
         }
         val oldLiked = like.isLiked
@@ -480,9 +492,9 @@ class QZoneViewModel : ViewModel() {
             ) else item
         }
         viewModelScope.launch(Dispatchers.IO) {
-            _operationStatus.value = if (newLiked) "正在点赞…" else "正在取消点赞…"
+            _operationStatus.value = if (newLiked) ctx.getString(R.string.qzone_liking) else ctx.getString(R.string.qzone_unliking)
             qZoneWriteRepository.updateLike(data, newLiked).onSuccess {
-                _operationStatus.value = if (newLiked) "已点赞" else "已取消点赞"
+                _operationStatus.value = if (newLiked) ctx.getString(R.string.qzone_liked) else ctx.getString(R.string.qzone_unliked)
             }.onFailure { error ->
                 like.isLiked = oldLiked
                 like.likeNum = oldCount
@@ -493,7 +505,7 @@ class QZoneViewModel : ViewModel() {
                     ) else item
                 }
                 Log.e(TAG, "toggleLike failed", error)
-                _operationStatus.value = "点赞失败：${error.message ?: "未知错误"}"
+                _operationStatus.value = ctx.getString(R.string.qzone_like_failed, error.message ?: ctx.getString(R.string.qzone_unknown_error))
             }
         }
     }
@@ -553,7 +565,7 @@ class QZoneViewModel : ViewModel() {
         _noMoreData.value = false
         _feedError.value = null
         _loading.value = true
-        _statusText.value = "加载空间动态..."
+        _statusText.value = BaseApplication.getContext().getString(R.string.qzone_loading_posts)
 
         val job = viewModelScope.launch(Dispatchers.IO) {
             try {
@@ -570,7 +582,7 @@ class QZoneViewModel : ViewModel() {
                         } else {
                             cancelFeedRetry()
                             cancelEmptyRefreshRetry()
-                            _statusText.value = "暂无动态"
+                            _statusText.value = BaseApplication.getContext().getString(R.string.qzone_empty)
                             finishFeedLoad(generation, success = true, preserveStatus = true)
                         }
                     }
@@ -586,7 +598,8 @@ class QZoneViewModel : ViewModel() {
             } catch (e: Exception) {
                 if (e is CancellationException) throw e
                 Log.e(TAG, "loadFeeds error", e)
-                val msg = "加载失败: ${e.message ?: "网络超时"}"
+                val msg = BaseApplication.getContext().getString(R.string.qzone_load_failed) + ": " +
+                    (e.message ?: BaseApplication.getContext().getString(R.string.qzone_network_timeout))
                 _statusText.value = msg
                 _feedError.value = msg
                 finishFeedLoad(generation, success = false, preserveStatus = true)
@@ -623,7 +636,7 @@ class QZoneViewModel : ViewModel() {
                 val uin = user?.uin?.toString()
                     ?: data.cellFeedCommInfo?.ugckey?.split("_")?.firstOrNull()
                     ?: "0"
-                val nick = user?.nickName ?: "QQ用户"
+                val nick = user?.nickName ?: BaseApplication.getContext().getString(R.string.qzone_default_user)
                 val summaryObj = runCatching { data.getCellSummaryV2() }.getOrNull()
                 val summary = summaryObj?.summary ?: ""
                 val title = runCatching { data.cellTitleInfo?.title }.getOrNull() ?: ""
@@ -685,12 +698,12 @@ class QZoneViewModel : ViewModel() {
                         FeedComment(
                             id = comment.commentid.orEmpty(),
                             authorUin = comment.user?.uin?.toString().orEmpty(),
-                            author = comment.user?.nickName?.takeIf { it.isNotBlank() } ?: "QQ用户",
+                            author = comment.user?.nickName?.takeIf { it.isNotBlank() } ?: BaseApplication.getContext().getString(R.string.qzone_default_user),
                             text = comment.comment.orEmpty(),
                             replies = comment.replies.orEmpty().map { reply ->
                                 FeedReply(
                                     author = reply.user?.nickName?.takeIf { it.isNotBlank() }
-                                        ?: "QQ用户",
+                                        ?: BaseApplication.getContext().getString(R.string.qzone_default_user),
                                     text = reply.content.orEmpty(),
                                 )
                             },
@@ -717,7 +730,7 @@ class QZoneViewModel : ViewModel() {
             synchronized(emptyRetryLock) { emptyRefreshAttempts = 0 }
             persistQZoneSnapshot()
         }
-        _statusText.value = if (distinctItems.isEmpty()) "暂无动态" else ""
+        _statusText.value = if (distinctItems.isEmpty()) BaseApplication.getContext().getString(R.string.qzone_empty) else ""
         if (finishLoading) _loading.value = false
         Log.d(TAG, "processed ${distinctItems.size} feeds")
     }
@@ -733,7 +746,7 @@ class QZoneViewModel : ViewModel() {
             if (feedLoadGeneration == generation) loaded = success
         }
         if (!success && _feeds.value.isEmpty() && !preserveStatus && _statusText.value.isBlank()) {
-            _statusText.value = "加载失败，请重试"
+            _statusText.value = BaseApplication.getContext().getString(R.string.qzone_load_failed)
         }
     }
 

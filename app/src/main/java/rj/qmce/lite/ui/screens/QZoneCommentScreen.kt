@@ -21,6 +21,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.res.stringResource
+import rj.qmce.lite.R
 import androidx.wear.compose.foundation.lazy.TransformingLazyColumn
 import androidx.wear.compose.foundation.lazy.rememberTransformingLazyColumnState
 import androidx.wear.compose.material3.EdgeButton
@@ -77,7 +79,7 @@ fun QZoneCommentScreen(
                     },
                     enabled = draft.isNotBlank() && sendState !is QZoneViewModel.CommentSendState.Sending,
                     buttonSize = EdgeButtonSize.Medium,
-                ) { Text("发送") }
+                ) { Text(stringResource(R.string.qzone_send)) }
             }
         },
         edgeButtonSpacing = LocalQmceAdaptive.current.edgeButtonSpacing,
@@ -96,9 +98,9 @@ fun QZoneCommentScreen(
                             .padding(horizontal = 12.dp, vertical = 4.dp),
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
-                        Text("回复 ${target.targetName}", style = MaterialTheme.typography.bodySmall)
+                        Text(stringResource(R.string.qzone_reply_to, target.targetName), style = MaterialTheme.typography.bodySmall)
                         Text(
-                            "取消",
+                            stringResource(R.string.qzone_cancel),
                             modifier = Modifier
                                 .padding(start = 8.dp)
                                 .clickable(onClick = onCancelReply),
@@ -109,12 +111,12 @@ fun QZoneCommentScreen(
             }
             if (sendState is QZoneViewModel.CommentSendState.Failed) {
                 item(key = "qzone-comment-send-error") {
-                    QZoneCommentHint("发送失败：${sendState.message}", transformationSpec)
+                    QZoneCommentHint(stringResource(R.string.qzone_send_failed, sendState.message), transformationSpec)
                 }
             }
             if (feed.comments.isEmpty()) {
                 item(key = "qzone-comment-none") {
-                    QZoneCommentHint("暂无评论", transformationSpec)
+                    QZoneCommentHint(stringResource(R.string.qzone_no_comments), transformationSpec)
                 }
             } else {
                 feed.comments.takeLast(12).forEachIndexed { index, comment ->
@@ -164,7 +166,7 @@ fun QZoneCommentScreen(
                                 ) {
                                     Icon(
                                         imageVector = Icons.AutoMirrored.Filled.Reply,
-                                        contentDescription = "回复",
+                                        contentDescription = stringResource(R.string.qzone_comment),
                                         tint = scheme.onSurfaceVariant,
                                         modifier = Modifier.size(12.dp),
                                     )
@@ -196,7 +198,7 @@ fun QZoneCommentScreen(
                     decorationBox = { innerTextField ->
                         if (draft.isBlank()) {
                             Text(
-                                "写下评论…",
+                                stringResource(R.string.qzone_write_comment),
                                 color = scheme.outline,
                                 style = MaterialTheme.typography.bodySmall
                             )

@@ -15,6 +15,7 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
 import rj.qmce.lite.QmceApplication
+import rj.qmce.lite.R
 import rj.qmce.lite.data.LoginPrefs
 import rj.qmce.lite.kernel.KernelBridge
 import rj.qmce.lite.ui.MyUiCopy
@@ -108,16 +109,16 @@ class MyViewModel : ViewModel() {
     ) {
         val trimmed = newNick.trim()
         if (trimmed.isBlank()) {
-            _operationStatus.value = MyUiCopy.statusNickBlank()
+            _operationStatus.value = MyUiCopy.statusNickBlank(BaseApplication.getContext())
             onComplete(false, "Blank")
             return
         }
-        _operationStatus.value = MyUiCopy.statusUpdating()
+        _operationStatus.value = MyUiCopy.statusUpdating(BaseApplication.getContext())
         viewModelScope.launch(Dispatchers.IO) {
             val profileService = KernelBridge.getKernelService()?.getProfileService()
             val nativeProfile = getNativeProfileService(profileService)
             if (nativeProfile == null) {
-                _operationStatus.value = MyUiCopy.statusServiceUnavailable()
+                _operationStatus.value = MyUiCopy.statusServiceUnavailable(BaseApplication.getContext())
                 onComplete(false, "Service unavailable")
                 return@launch
             }
@@ -134,11 +135,11 @@ class MyViewModel : ViewModel() {
                         )
                         LoginPrefs.updateAccountProfile(BaseApplication.getContext(), uin, nickname = trimmed)
                         _profile.value = _profile.value.copy(nickname = trimmed)
-                        _operationStatus.value = MyUiCopy.statusUpdateSuccess()
+                        _operationStatus.value = MyUiCopy.statusUpdateSuccess(BaseApplication.getContext())
                         refreshSavedAccounts(BaseApplication.getContext())
                         onComplete(true, null)
                     } else {
-                        _operationStatus.value = "${MyUiCopy.statusUpdateFailed()} ($code)"
+                        _operationStatus.value = "${MyUiCopy.statusUpdateFailed(BaseApplication.getContext())} ($code)"
                         onComplete(false, errMsg ?: "code=$code")
                     }
                 }
@@ -152,12 +153,12 @@ class MyViewModel : ViewModel() {
         onComplete: (Boolean, String?) -> Unit = { _, _ -> },
     ) {
         val trimmed = newSig.trim()
-        _operationStatus.value = MyUiCopy.statusUpdating()
+        _operationStatus.value = MyUiCopy.statusUpdating(BaseApplication.getContext())
         viewModelScope.launch(Dispatchers.IO) {
             val profileService = KernelBridge.getKernelService()?.getProfileService()
             val nativeProfile = getNativeProfileService(profileService)
             if (nativeProfile == null) {
-                _operationStatus.value = MyUiCopy.statusServiceUnavailable()
+                _operationStatus.value = MyUiCopy.statusServiceUnavailable(BaseApplication.getContext())
                 onComplete(false, "Service unavailable")
                 return@launch
             }
@@ -166,10 +167,10 @@ class MyViewModel : ViewModel() {
                     Log.d(TAG, "setLongNick result: code=$code errMsg=$errMsg")
                     if (code == 0) {
                         _profile.value = _profile.value.copy(signature = trimmed)
-                        _operationStatus.value = MyUiCopy.statusUpdateSuccess()
+                        _operationStatus.value = MyUiCopy.statusUpdateSuccess(BaseApplication.getContext())
                         onComplete(true, null)
                     } else {
-                        _operationStatus.value = "${MyUiCopy.statusUpdateFailed()} ($code)"
+                        _operationStatus.value = "${MyUiCopy.statusUpdateFailed(BaseApplication.getContext())} ($code)"
                         onComplete(false, errMsg ?: "code=$code")
                     }
                 }
@@ -184,16 +185,16 @@ class MyViewModel : ViewModel() {
     ) {
         val file = File(localPath)
         if (!file.exists() || file.length() <= 0L) {
-            _operationStatus.value = MyUiCopy.statusInvalidAvatarFile()
+            _operationStatus.value = MyUiCopy.statusInvalidAvatarFile(BaseApplication.getContext())
             onComplete(false, "Invalid file")
             return
         }
-        _operationStatus.value = MyUiCopy.statusUpdating()
+        _operationStatus.value = MyUiCopy.statusUpdating(BaseApplication.getContext())
         viewModelScope.launch(Dispatchers.IO) {
             val profileService = KernelBridge.getKernelService()?.getProfileService()
             val nativeProfile = getNativeProfileService(profileService)
             if (nativeProfile == null) {
-                _operationStatus.value = MyUiCopy.statusServiceUnavailable()
+                _operationStatus.value = MyUiCopy.statusServiceUnavailable(BaseApplication.getContext())
                 onComplete(false, "Service unavailable")
                 return@launch
             }
@@ -210,11 +211,11 @@ class MyViewModel : ViewModel() {
                         )
                         LoginPrefs.updateAccountProfile(BaseApplication.getContext(), uin, avatarPath = localPath)
                         _profile.value = _profile.value.copy(avatarPath = localPath)
-                        _operationStatus.value = MyUiCopy.statusUpdateSuccess()
+                        _operationStatus.value = MyUiCopy.statusUpdateSuccess(BaseApplication.getContext())
                         refreshSavedAccounts(BaseApplication.getContext())
                         onComplete(true, null)
                     } else {
-                        _operationStatus.value = "${MyUiCopy.statusUpdateFailed()} ($code)"
+                        _operationStatus.value = "${MyUiCopy.statusUpdateFailed(BaseApplication.getContext())} ($code)"
                         onComplete(false, errMsg ?: "code=$code")
                     }
                 }
@@ -237,9 +238,9 @@ class MyViewModel : ViewModel() {
     }
 
     fun syncMessages(chatListVm: ChatListViewModel) {
-        _operationStatus.value = "正在同步消息…"
+        _operationStatus.value = BaseApplication.getContext().getString(R.string.data_sync_messages)
         chatListVm.refreshContacts()
-        _operationStatus.value = "已请求消息同步"
+        _operationStatus.value = BaseApplication.getContext().getString(R.string.data_sync_messages_summary)
     }
 
     fun clearOperationStatus() {

@@ -39,6 +39,8 @@ import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.res.stringResource
+import rj.qmce.lite.R
 import androidx.wear.compose.foundation.lazy.TransformingLazyColumn
 import androidx.wear.compose.foundation.lazy.rememberTransformingLazyColumnState
 import androidx.wear.compose.material3.ButtonDefaults
@@ -76,10 +78,10 @@ fun QZoneFeedDetailScreen(
     val feed = feeds.firstOrNull { it.feedId == feedId } ?: initialFeed
     val context = LocalContext.current
     val shareText = buildString {
-        append(feed.nick.ifBlank { "QQ用户" })
+        append(feed.nick.ifBlank { "QQ" })
         if (feed.content.isNotBlank()) append(": ").append(feed.content)
         feed.forward?.content?.takeIf { it.isNotBlank() }?.let {
-            append("\n\n转发内容：").append(it)
+            append("\n\n").append(it)
         }
     }
     var gallery by remember(feed.feedId) { mutableStateOf<List<ViewerMedia>>(emptyList()) }
@@ -122,7 +124,7 @@ fun QZoneFeedDetailScreen(
                         onOpenComment(feed)
                     },
                     buttonSize = EdgeButtonSize.Medium,
-                ) { Text("评论") }
+                ) { Text(stringResource(R.string.qzone_comment)) }
             }
         },
         edgeButtonSpacing = LocalQmceAdaptive.current.edgeButtonSpacing,
@@ -150,7 +152,7 @@ fun QZoneFeedDetailScreen(
                     ) {
                         AsyncImage(
                             model = AvatarUtils.buildAvatarImageRequest(context, vm.avatarUrl(feed.uin)),
-                            contentDescription = "${feed.nick}的头像",
+                            contentDescription = stringResource(R.string.qzone_avatar_desc, feed.nick),
                             modifier = Modifier.fillMaxSize(),
                             contentScale = ContentScale.Crop,
                         )
@@ -208,7 +210,7 @@ fun QZoneFeedDetailScreen(
                         contentPadding = ButtonDefaults.ButtonWithLargeIconContentPadding,
                         transformation = SurfaceTransformation(transformationSpec),
                         icon = { Icon(Icons.Default.ContentCopy, contentDescription = null) },
-                    ) { Text("复制动态") }
+                    ) { Text(stringResource(R.string.qzone_copy_post)) }
                 }
                 item(key = "feed-detail-share:${feed.feedId}") {
                     OfficialReportTargetBox(
@@ -235,7 +237,7 @@ fun QZoneFeedDetailScreen(
                             contentPadding = ButtonDefaults.ButtonWithLargeIconContentPadding,
                             transformation = SurfaceTransformation(transformationSpec),
                             icon = { Icon(Icons.Default.Share, contentDescription = null) },
-                        ) { Text("系统分享") }
+                        ) { Text(stringResource(R.string.qzone_system_share)) }
                     }
                 }
             }
@@ -266,7 +268,7 @@ fun QZoneFeedDetailScreen(
                             contentPadding = ButtonDefaults.ButtonWithLargeIconContentPadding,
                             transformation = SurfaceTransformation(transformationSpec),
                             icon = { Icon(Icons.Default.Delete, contentDescription = null) },
-                        ) { Text("删除动态") }
+                        ) { Text(stringResource(R.string.qzone_delete_post)) }
                     }
                 }
             }
@@ -279,7 +281,7 @@ fun QZoneFeedDetailScreen(
                             .minimumVerticalContentPadding(CompactButtonDefaults.minimumVerticalListContentPadding)
                             .padding(horizontal = 12.dp, vertical = 2.dp),
                         transformation = SurfaceTransformation(transformationSpec),
-                        icon = { Icon(Icons.Default.SaveAlt, contentDescription = "保存图片") },
+                        icon = { Icon(Icons.Default.SaveAlt, contentDescription = stringResource(R.string.qzone_save_image)) },
                     )
                 }
                 item(key = "feed-detail-images:${feed.feedId}") {
@@ -299,7 +301,7 @@ fun QZoneFeedDetailScreen(
                                                 ViewerMedia(
                                                     "qzone:${feed.feedId}:$index",
                                                     imageUrl,
-                                                    "动态图片"
+                                                    context.getString(R.string.qzone_image)
                                                 )
                                             }
                                             galleryInitialIndex = rowIndex * 2 + columnIndex
@@ -311,7 +313,7 @@ fun QZoneFeedDetailScreen(
                                     ) {
                                         AsyncImage(
                                             model = AvatarUtils.buildFeedImageRequest(context, url),
-                                            contentDescription = "动态图片 ${rowIndex * 2 + columnIndex + 1}",
+                                            contentDescription = stringResource(R.string.qzone_image) + " ${rowIndex * 2 + columnIndex + 1}",
                                             modifier = Modifier.fillMaxSize(),
                                             contentScale = ContentScale.Crop,
                                         )
@@ -333,7 +335,7 @@ fun QZoneFeedDetailScreen(
                             .padding(horizontal = 12.dp, vertical = 4.dp),
                         colors = ButtonDefaults.filledVariantButtonColors(),
                         transformation = SurfaceTransformation(transformationSpec),
-                        icon = { Icon(Icons.Default.PlayArrow, contentDescription = "播放视频") },
+                        icon = { Icon(Icons.Default.PlayArrow, contentDescription = stringResource(R.string.qzone_play_video)) },
                     )
                 }
             }
@@ -364,7 +366,7 @@ fun QZoneFeedDetailScreen(
                         icon = {
                             Icon(
                                 imageVector = if (feed.isLiked) Icons.Default.Favorite else Icons.Default.FavoriteBorder,
-                                contentDescription = if (feed.isLiked) "取消点赞" else "点赞",
+                                contentDescription = stringResource(if (feed.isLiked) R.string.qzone_unlike else R.string.qzone_like),
                             )
                         },
                         colors = if (feed.isLiked) {
@@ -377,7 +379,7 @@ fun QZoneFeedDetailScreen(
             }
             item(key = "feed-detail-comments-title:${feed.feedId}") {
                 Text(
-                    "评论 ${feed.commentCount}",
+                    stringResource(R.string.qzone_comment_count, feed.commentCount),
                     style = MaterialTheme.typography.titleSmall,
                     color = scheme.primary,
                     modifier = Modifier
@@ -389,7 +391,7 @@ fun QZoneFeedDetailScreen(
             if (feed.comments.isEmpty()) {
                 item(key = "feed-detail-comments-empty:${feed.feedId}") {
                     Text(
-                        "还没有评论",
+                        stringResource(R.string.qzone_no_comments),
                         style = MaterialTheme.typography.bodySmall,
                         color = scheme.onSurfaceVariant,
                         modifier = Modifier
@@ -429,7 +431,7 @@ fun QZoneFeedDetailScreen(
                                 ) {
                                     Icon(
                                         Icons.AutoMirrored.Filled.Reply,
-                                        contentDescription = "回复",
+                                        contentDescription = stringResource(R.string.qzone_comment),
                                         tint = scheme.onSurfaceVariant,
                                         modifier = Modifier.size(12.dp),
                                     )
@@ -456,6 +458,6 @@ fun QZoneFeedDetailScreen(
         )
     }
     videoUrl?.let { url ->
-        RemoteVideoPlayerScreen(url = url, title = "动态视频", onDismiss = { videoUrl = null })
+        RemoteVideoPlayerScreen(url = url, title = stringResource(R.string.qzone_video_title), onDismiss = { videoUrl = null })
     }
 }

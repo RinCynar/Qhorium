@@ -1260,13 +1260,13 @@ private fun WearApp() {
                                                     if (success) {
                                                         Toast.makeText(
                                                             context,
-                                                            MyUiCopy.statusUpdateSuccess(),
+                                                            context.getString(R.string.my_status_updated),
                                                             Toast.LENGTH_SHORT,
                                                         ).show()
                                                     } else {
                                                         Toast.makeText(
                                                             context,
-                                                            errMsg ?: MyUiCopy.statusUpdateFailed(),
+                                                            errMsg ?: context.getString(R.string.my_status_update_failed),
                                                             Toast.LENGTH_SHORT,
                                                         ).show()
                                                     }
@@ -1331,13 +1331,13 @@ private fun WearApp() {
                                                     navController.popBackStack("main", inclusive = false)
                                                     Toast.makeText(
                                                         context,
-                                                        MyUiCopy.statusSwitchSuccess(),
+                                                        context.getString(R.string.my_status_switch_success),
                                                         Toast.LENGTH_SHORT,
                                                     ).show()
                                                 } else {
                                                     Toast.makeText(
                                                         context,
-                                                        MyUiCopy.statusSwitchFailed(),
+                                                        context.getString(R.string.my_status_switch_failed),
                                                         Toast.LENGTH_SHORT,
                                                     ).show()
                                                 }
@@ -1379,7 +1379,7 @@ private fun WearApp() {
                                                 QmceApplication.endLoginTransition()
                                                 Toast.makeText(
                                                     context,
-                                                    MyUiCopy.statusSessionNotReady(),
+                                                    context.getString(R.string.login_session_not_ready),
                                                     Toast.LENGTH_SHORT,
                                                 ).show()
                                             }
@@ -1399,7 +1399,7 @@ private fun WearApp() {
                                             } else {
                                                 Toast.makeText(
                                                     context,
-                                                    MyUiCopy.statusLoginFailed(),
+                                                    context.getString(R.string.my_status_login_failed),
                                                     Toast.LENGTH_SHORT,
                                                 ).show()
                                             }

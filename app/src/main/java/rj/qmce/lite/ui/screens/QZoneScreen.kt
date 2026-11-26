@@ -38,6 +38,8 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.res.stringResource
+import rj.qmce.lite.R
 import androidx.wear.compose.foundation.lazy.TransformingLazyColumn
 import androidx.wear.compose.foundation.lazy.TransformingLazyColumnItemScope
 import androidx.wear.compose.foundation.lazy.rememberTransformingLazyColumnState
@@ -142,7 +144,7 @@ fun QZoneScreen(
                             ) {
                                 Icon(
                                     imageVector = Icons.Outlined.Add,
-                                    contentDescription = "发表动态",
+                                    contentDescription = stringResource(R.string.qzone_publish),
                                     modifier = Modifier.size(24.dp),
                                 )
                             }
@@ -153,7 +155,7 @@ fun QZoneScreen(
             if (feeds.isNotEmpty() && isFeedError) {
                 item(key = "qzone-error-banner") {
                     NetworkErrorBannerCard(
-                        message = feedError ?: statusText.ifBlank { "刷新失败，点击重试" },
+                        message = feedError ?: statusText.ifBlank { context.getString(R.string.qzone_refresh_failed) },
                         onRetry = { vm.loadFeeds(forceRefresh = true) },
                         modifier = Modifier.transformedHeight(this, transformationSpec),
                     )
@@ -172,11 +174,11 @@ fun QZoneScreen(
                             enabled = !loading,
                             transformation = SurfaceTransformation(transformationSpec),
                         ) {
-                            Text(if (loading) "重试中…" else "重试")
+                            Text(if (loading) stringResource(R.string.qzone_retrying) else stringResource(R.string.qzone_retry))
                         }
                     }
                 }
-            } else if (feeds.isEmpty() && !loading && statusText == "暂无动态") {
+            } else if (feeds.isEmpty() && !loading && statusText == context.getString(R.string.qzone_empty)) {
                 item(key = "qzone-retry-feed") {
                     Row(
                         modifier = Modifier
@@ -190,12 +192,12 @@ fun QZoneScreen(
                             enabled = !loading,
                             transformation = SurfaceTransformation(transformationSpec),
                         ) {
-                            Text(if (loading) "重试中…" else "重试")
+                            Text(if (loading) stringResource(R.string.qzone_retrying) else stringResource(R.string.qzone_retry))
                         }
                     }
                 }
             }
-            if (!isFeedError && statusText.isNotEmpty() && statusText != "暂无动态") {
+            if (!isFeedError && statusText.isNotEmpty() && statusText != context.getString(R.string.qzone_empty)) {
                 item(key = "qzone-status") {
                     QZoneListNotice(
                         statusText,
@@ -227,7 +229,7 @@ fun QZoneScreen(
                 feeds.isEmpty() && !isFeedError -> {
                     item(key = "qzone-empty") {
                         QZoneListNotice(
-                            "暂无动态",
+                            stringResource(R.string.qzone_empty),
                             scheme.outline,
                             transformationSpec,
                             verticalPadding = 16.dp
@@ -247,14 +249,14 @@ fun QZoneScreen(
                                 horizontalArrangement = Arrangement.SpaceBetween,
                             ) {
                                 Text(
-                                    text = "${userFilter?.second ?: "好友"} 的动态",
+                                    text = stringResource(R.string.qzone_friend_posts, userFilter?.second.orEmpty()),
                                     style = MaterialTheme.typography.titleSmall,
                                     color = scheme.primary,
                                 )
                                 CompactButton(
                                     onClick = { vm.clearUserFilter() },
                                     colors = ButtonDefaults.filledTonalButtonColors(),
-                                    label = { Text("全部") },
+                                     label = { Text(stringResource(R.string.qzone_all_posts)) },
                                 )
                             }
                         }
@@ -295,7 +297,7 @@ fun QZoneScreen(
                                     },
                                     onOpenMedia = { imageIndex ->
                                         activeGallery = feed.picUrls.mapIndexed { i, picUrl ->
-                                            ViewerMedia("qzone:${feed.feedId}:$i", picUrl, "动态图片")
+                                            ViewerMedia("qzone:${feed.feedId}:$i", picUrl, context.getString(R.string.qzone_image))
                                         }
                                         activeGalleryIndex = imageIndex
                                     },
@@ -326,7 +328,7 @@ fun QZoneScreen(
                         )
                         Spacer(Modifier.width(6.dp))
                         Text(
-                            "加载中…",
+                            stringResource(R.string.qzone_loading),
                             style = MaterialTheme.typography.bodySmall,
                             color = scheme.outline
                         )
@@ -347,14 +349,14 @@ fun QZoneScreen(
                         CompactButton(
                             onClick = vm::loadMore,
                             transformation = SurfaceTransformation(transformationSpec),
-                            label = { Text("重试加载") },
+                            label = { Text(stringResource(R.string.qzone_retry_load)) },
                         )
                     }
                 }
             } else if (feeds.isNotEmpty() && noMoreData) {
                 item(key = "qzone-end") {
                     QZoneListNotice(
-                        "— 已经到底了 —",
+                        stringResource(R.string.qzone_end),
                         scheme.outline,
                         transformationSpec,
                         verticalPadding = 8.dp
@@ -404,10 +406,11 @@ private fun FeedPreviewCard(
 ) {
     val context = androidx.compose.ui.platform.LocalContext.current
     val scheme = MaterialTheme.colorScheme
-    val timeText = remember(
+    val formattedTime = remember(
         feed.displayTime,
         feed.time
-    ) { feed.displayTime.ifBlank { feedTimeText(feed.time) } }
+    ) { feed.displayTime.ifBlank { TimeUtils.formatMonthDayHourMinute(feed.time) } }
+    val timeText = formattedTime.ifBlank { stringResource(R.string.qzone_just_now) }
     AppCard(
         onClick = onOpenDetail,
         modifier = modifier
@@ -438,7 +441,7 @@ private fun FeedPreviewCard(
         time = { Text(timeText) },
         title = {
             Text(
-                feed.content.ifBlank { "该动态没有文字内容" },
+                feed.content.ifBlank { androidx.compose.ui.res.stringResource(rj.qmce.lite.R.string.qzone_no_text) },
                 maxLines = 4,
                 overflow = TextOverflow.Ellipsis,
             )
@@ -465,7 +468,7 @@ private fun FeedPreviewCard(
                             }
                             AsyncImage(
                                 model = feedImageRequest,
-                                contentDescription = "动态图片",
+                                contentDescription = androidx.compose.ui.res.stringResource(rj.qmce.lite.R.string.qzone_image),
                                 modifier = Modifier.fillMaxSize(),
                                 contentScale = ContentScale.Crop,
                             )
@@ -491,11 +494,11 @@ private fun FeedPreviewCard(
             }
             if (feed.videoUrl != null) {
                 Spacer(Modifier.height(6.dp))
-                Text("视频动态", style = MaterialTheme.typography.bodySmall, color = scheme.primary)
+                Text(androidx.compose.ui.res.stringResource(rj.qmce.lite.R.string.qzone_video_post), style = MaterialTheme.typography.bodySmall, color = scheme.primary)
             }
             Spacer(Modifier.height(7.dp))
             Text(
-                "赞 ${feed.likeCount} · 评论 ${feed.commentCount}",
+                androidx.compose.ui.res.stringResource(rj.qmce.lite.R.string.qzone_counts, feed.likeCount, feed.commentCount),
                 style = MaterialTheme.typography.bodySmall,
                 color = scheme.onSurfaceVariant,
             )
@@ -503,8 +506,9 @@ private fun FeedPreviewCard(
     }
 }
 
+@Composable
 internal fun feedTimeText(time: Long): String =
-    TimeUtils.formatMonthDayHourMinute(time).ifBlank { "刚刚" }
+    TimeUtils.formatMonthDayHourMinute(time).ifBlank { stringResource(R.string.qzone_just_now) }
 
 @Composable
 internal fun ForwardFeedContent(
@@ -513,12 +517,12 @@ internal fun ForwardFeedContent(
     modifier: Modifier = Modifier,
 ) {
     val scheme = MaterialTheme.colorScheme
-    val author = forward.author.ifBlank { "原作者" }
+    val author = forward.author.ifBlank { androidx.compose.ui.res.stringResource(rj.qmce.lite.R.string.qzone_original_author) }
     val body = when {
         forward.content.isNotBlank() -> forward.content
-        forward.isUnavailable -> "原动态暂不可见"
-        hasMedia -> "图片动态"
-        else -> "该动态没有文字内容"
+        forward.isUnavailable -> androidx.compose.ui.res.stringResource(rj.qmce.lite.R.string.qzone_original_unavailable)
+        hasMedia -> androidx.compose.ui.res.stringResource(rj.qmce.lite.R.string.qzone_image_post)
+        else -> androidx.compose.ui.res.stringResource(rj.qmce.lite.R.string.qzone_no_text)
     }
     Column(
         modifier = modifier

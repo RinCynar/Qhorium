@@ -19,6 +19,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.res.stringResource
+import rj.qmce.lite.R
 import androidx.wear.compose.foundation.lazy.TransformingLazyColumn
 import androidx.wear.compose.foundation.lazy.rememberTransformingLazyColumnState
 import androidx.wear.compose.material3.Button
@@ -78,7 +80,7 @@ fun QZoneComposerScreen(
                     },
                     enabled = canPublish && publishState !is QZoneViewModel.PublishState.Publishing,
                     buttonSize = EdgeButtonSize.Medium,
-                ) { Icon(Icons.AutoMirrored.Filled.Send, contentDescription = "发表动态") }
+                ) { Icon(Icons.AutoMirrored.Filled.Send, contentDescription = stringResource(R.string.qzone_publish)) }
             }
         },
         edgeButtonSpacing = LocalQmceAdaptive.current.edgeButtonSpacing,
@@ -91,7 +93,7 @@ fun QZoneComposerScreen(
             if (publishState is QZoneViewModel.PublishState.Failed) {
                 item(key = "qzone-composer-error") {
                     Text(
-                        "发表失败：${publishState.message}",
+                        stringResource(R.string.qzone_publish_failed, publishState.message),
                         modifier = Modifier
                             .fillMaxWidth()
                             .transformedHeight(this, transformationSpec)
@@ -117,7 +119,7 @@ fun QZoneComposerScreen(
                     decorationBox = { innerTextField ->
                         if (draft.isBlank()) {
                             Text(
-                                "写点什么…",
+                                stringResource(R.string.qzone_compose_hint),
                                 style = MaterialTheme.typography.bodySmall,
                                 color = scheme.outline,
                             )
@@ -139,12 +141,12 @@ fun QZoneComposerScreen(
                     icon = {
                         Icon(
                             Icons.Default.AddPhotoAlternate,
-                            contentDescription = "选择图片",
+                            contentDescription = stringResource(R.string.qzone_select_image),
                             modifier = Modifier.size(ButtonDefaults.LargeIconSize),
                         )
                     },
                 ) {
-                    Text(if (selectedUris.isEmpty()) "添加图片" else "已选 ${selectedUris.size} 张图片 · 继续添加")
+                    Text(if (selectedUris.isEmpty()) stringResource(R.string.qzone_add_image) else stringResource(R.string.qzone_selected_images, selectedUris.size))
                 }
             }
         }
