@@ -18,6 +18,7 @@ import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material.icons.filled.SmartToy
 import androidx.compose.material.icons.filled.Sync
+import androidx.compose.material.icons.filled.TouchApp
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
@@ -51,9 +52,9 @@ import rj.qmce.lite.viewmodel.SettingsViewModel
 @Composable
 fun SettingsScreen(
     onOpenAppearance: () -> Unit,
-    onOpenInteraction: () -> Unit = onOpenAppearance,
+    onOpenInteraction: () -> Unit,
     onOpenNotifications: () -> Unit,
-    onOpenBackground: () -> Unit = onOpenAppearance,
+    onOpenBackground: () -> Unit,
     onOpenData: () -> Unit,
     onOpenAbout: () -> Unit,
 ) {
@@ -82,6 +83,16 @@ fun SettingsScreen(
                     transformationSpec = transformationSpec,
                 )
             }
+            item(key = "settings-interaction") {
+                SettingsHubEntry(
+                    title = androidx.compose.ui.res.stringResource(rj.qmce.lite.R.string.settings_interaction),
+                    subtitle = androidx.compose.ui.res.stringResource(rj.qmce.lite.R.string.settings_interaction_summary),
+                    icon = Icons.Default.TouchApp,
+                    reportName = "interaction",
+                    onClick = onOpenInteraction,
+                    transformationSpec = transformationSpec,
+                )
+            }
             item(key = "settings-notifications") {
                 SettingsHubEntry(
                     title = androidx.compose.ui.res.stringResource(rj.qmce.lite.R.string.settings_notifications),
@@ -89,6 +100,16 @@ fun SettingsScreen(
                     icon = Icons.Default.Notifications,
                     reportName = "notifications",
                     onClick = onOpenNotifications,
+                    transformationSpec = transformationSpec,
+                )
+            }
+            item(key = "settings-background") {
+                SettingsHubEntry(
+                    title = androidx.compose.ui.res.stringResource(rj.qmce.lite.R.string.settings_background),
+                    subtitle = androidx.compose.ui.res.stringResource(rj.qmce.lite.R.string.settings_background_summary),
+                    icon = Icons.Default.Refresh,
+                    reportName = "background",
+                    onClick = onOpenBackground,
                     transformationSpec = transformationSpec,
                 )
             }
@@ -176,6 +197,13 @@ fun AppearanceSettingsScreen(
                 )
             }
             item(key = "appearance-theme") {
+                SettingsSubHeader(
+                    text = androidx.compose.ui.res.stringResource(rj.qmce.lite.R.string.settings_theme),
+                    transformation = SurfaceTransformation(transformationSpec),
+                    modifier = Modifier.transformedHeight(this, transformationSpec),
+                )
+            }
+            item(key = "appearance-theme-dark") {
                 RadioButton(
                     selected = settings.darkTheme,
                     onSelect = { settingsVm.setDarkTheme(true) },
@@ -211,7 +239,7 @@ fun AppearanceSettingsScreen(
             }
             item(key = "sec-status") {
                 SettingsSubHeader(
-                    text = androidx.compose.ui.res.stringResource(rj.qmce.lite.R.string.settings_status_bar),
+                    text = androidx.compose.ui.res.stringResource(rj.qmce.lite.R.string.settings_display_layout),
                     transformation = SurfaceTransformation(transformationSpec),
                     modifier = Modifier.transformedHeight(this, transformationSpec),
                 )
@@ -322,23 +350,6 @@ fun AppearanceSettingsScreen(
                     transformationSpec = transformationSpec,
                 )
             }
-            item(key = "sec-nav") {
-                SettingsSubHeader(
-                    text = androidx.compose.ui.res.stringResource(rj.qmce.lite.R.string.settings_interface_navigation),
-                    transformation = SurfaceTransformation(transformationSpec),
-                    modifier = Modifier.transformedHeight(this, transformationSpec),
-                )
-            }
-            item(key = "appearance-page-indicator") {
-                SettingsSwitch(
-                    checked = settings.showPageIndicator,
-                    onCheckedChange = settingsVm::setShowPageIndicator,
-                    label = androidx.compose.ui.res.stringResource(rj.qmce.lite.R.string.settings_page_indicator),
-                    secondaryLabel = androidx.compose.ui.res.stringResource(rj.qmce.lite.R.string.settings_page_indicator_summary),
-                    transformation = SurfaceTransformation(transformationSpec),
-                    modifier = Modifier.transformedHeight(this, transformationSpec),
-                )
-            }
         }
     }
 }
@@ -421,7 +432,7 @@ fun InteractionSettingsScreen(
                     checked = settings.showPageIndicator,
                     onCheckedChange = settingsVm::setShowPageIndicator,
                     label = androidx.compose.ui.res.stringResource(rj.qmce.lite.R.string.settings_page_indicator),
-                    secondaryLabel = androidx.compose.ui.res.stringResource(rj.qmce.lite.R.string.settings_navigation_summary),
+                    secondaryLabel = androidx.compose.ui.res.stringResource(rj.qmce.lite.R.string.settings_page_indicator_summary),
                     transformation = SurfaceTransformation(transformationSpec),
                     modifier = Modifier.transformedHeight(this, transformationSpec),
                 )
