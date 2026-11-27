@@ -1,4 +1,11 @@
 <resources>
+    <string name="notification_group_messages">消息通知</string>
+    <string name="notification_channel_private">私聊消息</string>
+    <string name="notification_channel_group">群消息</string>
+    <string name="notification_channel_contact">好友与群系统通知</string>
+    <string name="notification_channel_call">通话</string>
+    <string name="notification_channel_keepalive">后台保活</string>
+    <string name="notification_channel_update">应用更新下载</string>
     <string name="member_profile_copy_qq">复制 QQ 号</string>
     <string name="member_profile_level">群等级</string>
     <string name="member_profile_level_value">LV%1$d</string>
