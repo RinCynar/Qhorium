@@ -1,4 +1,14 @@
 <resources>
+    <string name="qzone_runtime_unavailable">运行服务不可用</string>
+    <string name="qzone_account_invalid">当前账号无效</string>
+    <string name="qzone_packet_error">请求构造失败</string>
+    <string name="qzone_feed_timeout">空间动态加载超时，请重试</string>
+    <string name="qzone_communication_error">通信失败（%1$d）：%2$s</string>
+    <string name="qzone_response_empty">响应数据为空</string>
+    <string name="qzone_response_length_error">响应数据长度异常：%1$d / %2$d</string>
+    <string name="qzone_response_code_error">响应返回码：%1$s</string>
+    <string name="qzone_server_error">服务返回错误（%1$d）：%2$s</string>
+    <string name="qzone_response_parse_error">无法解析动态数据</string>
     <string name="profile_avatar">%1$s的头像</string>
     <string name="profile_nickname">昵称：%1$s</string>
     <string name="profile_message">发消息</string>

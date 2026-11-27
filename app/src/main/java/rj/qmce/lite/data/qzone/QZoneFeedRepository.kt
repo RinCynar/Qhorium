@@ -27,6 +27,8 @@ import QMF_PROTOCAL.QmfDownstream
 import QMF_PROTOCAL.QmfTokenInfo
 import QMF_PROTOCAL.QmfUpstream
 import rj.qmce.lite.QmceApplication
+import rj.qmce.lite.R
+import rj.qmce.lite.copy.UiCopy
 import java.io.ByteArrayInputStream
 import java.io.ByteArrayOutputStream
 import java.io.DataInputStream
@@ -52,22 +54,22 @@ class QZoneFeedRepository {
         isCurrent: () -> Boolean,
         onFeeds: (List<BusinessFeedData>, finishLoading: Boolean) -> Unit,
     ): RefreshResult = withContext(Dispatchers.IO) {
+        val context = BaseApplication.getContext() ?: MobileQQ.sMobileQQ
+            ?: return@withContext RefreshResult.Unavailable(UiCopy.appContextUnavailable())
         val runtime = QmceApplication.ensureRuntime()
-            ?: return@withContext RefreshResult.Unavailable("AppRuntime 不可用")
+            ?: return@withContext RefreshResult.Unavailable(context.getString(R.string.qzone_runtime_unavailable))
         val uin = runtime.longAccountUin.takeIf { it > 0 }
             ?: runCatching { UinUtils.b() }.getOrDefault(0L)
         if (uin <= 0L) {
-            return@withContext RefreshResult.Unavailable("当前账号 UIN 无效")
+            return@withContext RefreshResult.Unavailable(context.getString(R.string.qzone_account_invalid))
         }
-        val context = BaseApplication.getContext() ?: MobileQQ.sMobileQQ
-            ?: return@withContext RefreshResult.Unavailable("Context 不可用")
 
         Log.d(TAG, "refresh: constructing getActiveFeeds packet for uin=$uin (WearQQ Next protocol)")
         val packet = runCatching {
             buildGetActiveFeedsPacket(context, uin, isRefresh = true, attachInfo = "")
         }.getOrElse { error ->
             Log.e(TAG, "failed to build packet", error)
-            return@withContext RefreshResult.Unavailable("请求封包构造失败: ${error.message}")
+            return@withContext RefreshResult.Unavailable(context.getString(R.string.qzone_packet_error))
         }
 
         if (!isCurrent()) return@withContext RefreshResult.Cancelled
@@ -76,7 +78,7 @@ class QZoneFeedRepository {
         val response = sendPacket(runtime, "SQQzoneSvc.getActiveFeeds", packet, 20_000L)
         if (!isCurrent()) return@withContext RefreshResult.Cancelled
         if (response == null) {
-            return@withContext RefreshResult.Unavailable("空间动态加载超时，请重试")
+            return@withContext RefreshResult.Unavailable(context.getString(R.string.qzone_feed_timeout))
         }
 
         val parseResult = parseGetActiveFeedsResponse(response)
@@ -279,15 +281,15 @@ class QZoneFeedRepository {
             if (!response.isSuccess) {
                 val code = response.resultCode
                 val msg = response.businessFailMsg.orEmpty()
-                return ParseResult.Failure("MSF 通信失败 ($code): $msg")
+                return ParseResult.Failure(BaseApplication.getContext().getString(R.string.qzone_communication_error, code, msg))
             }
 
-            val wupBuffer = response.wupBuffer ?: return ParseResult.Failure("响应数据为空 (wupBuffer is null)")
+            val wupBuffer = response.wupBuffer ?: return ParseResult.Failure(BaseApplication.getContext().getString(R.string.qzone_response_empty))
             val dis = DataInputStream(ByteArrayInputStream(wupBuffer))
             val totalLen = dis.readInt()
             val bodyLen = totalLen - 4
             if (bodyLen <= 0 || bodyLen > wupBuffer.size - 4) {
-                return ParseResult.Failure("QZone 响应包长度异常: $totalLen / ${wupBuffer.size}")
+                return ParseResult.Failure(BaseApplication.getContext().getString(R.string.qzone_response_length_error, totalLen, wupBuffer.size))
             }
             val bodyBytes = ByteArray(bodyLen)
             dis.readFully(bodyBytes)
@@ -296,7 +298,7 @@ class QZoneFeedRepository {
             qmfDownstream.readFrom(JceInputStream(bodyBytes))
 
             if (qmfDownstream.f != 0.toShort()) {
-                return ParseResult.Failure("QZone WNS 返回码: ${qmfDownstream.f}")
+                return ParseResult.Failure(BaseApplication.getContext().getString(R.string.qzone_response_code_error, qmfDownstream.f.toString()))
             }
 
             val isCompressed = if (qmfDownstream.k != null && qmfDownstream.k.isNotEmpty()) {
@@ -337,13 +339,13 @@ class QZoneFeedRepository {
             val ret = retNumber?.toInt() ?: qmfDownstream.h.toInt()
             if (ret != 0) {
                 val msg = runCatching { rspAttr.get<String?>("msg") }.getOrNull().orEmpty()
-                return ParseResult.Failure("QZone 业务返回错误: ret=$ret msg=$msg")
+                return ParseResult.Failure(BaseApplication.getContext().getString(R.string.qzone_server_error, ret, msg))
             }
 
             val feedsRsp = runCatching {
                 rspAttr.get<mobile_feeds_rsp?>("getActiveFeeds")
                     ?: rspAttr.getJceStruct("getActiveFeeds", mobile_feeds_rsp())
-            }.getOrNull() ?: return ParseResult.Failure("未解析到 mobile_feeds_rsp 结构体")
+            }.getOrNull() ?: return ParseResult.Failure(BaseApplication.getContext().getString(R.string.qzone_response_parse_error))
 
             val rawFeeds = feedsRsp.k ?: arrayListOf()
             val attachInfo = feedsRsp.j.orEmpty()
