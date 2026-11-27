@@ -4,6 +4,7 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.tencent.qqnt.kernel.nativeinterface.GroupDetailInfo
 import com.tencent.qqnt.kernelpublic.nativeinterface.MemberRole
+import com.tencent.qphone.base.util.BaseApplication
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -12,6 +13,7 @@ import rj.qmce.lite.data.chat.GroupBulletinItem
 import rj.qmce.lite.data.chat.GroupInfoRepository
 import rj.qmce.lite.data.chat.GroupMemberRepository
 import rj.qmce.lite.data.chat.GroupManagementRepository
+import rj.qmce.lite.R
 
 data class GroupManagementState(
     val groupCode: Long = 0L,
@@ -36,13 +38,13 @@ data class GroupManagementState(
         get() = role == MemberRole.OWNER || role == MemberRole.ADMIN
 
     val roleLabel: String
-        get() = when (role) {
-            MemberRole.OWNER -> "群主"
-            MemberRole.ADMIN -> "管理员"
-            MemberRole.MEMBER -> "成员"
-            MemberRole.STRANGER -> "陌生人"
-            else -> "未知权限"
-        }
+        get() = BaseApplication.getContext().getString(when (role) {
+            MemberRole.OWNER -> R.string.group_management_role_owner
+            MemberRole.ADMIN -> R.string.group_management_role_admin
+            MemberRole.MEMBER -> R.string.group_management_role_member
+            MemberRole.STRANGER -> R.string.group_management_role_stranger
+            else -> R.string.group_management_role_unknown
+        })
 }
 
 class GroupManagementViewModel : ViewModel() {
@@ -59,7 +61,7 @@ class GroupManagementViewModel : ViewModel() {
 
     fun load(groupCode: Long, forceRefresh: Boolean = false) {
         if (groupCode <= 0L) {
-            _state.value = GroupManagementState(groupCode = groupCode, error = "群号无效")
+            _state.value = GroupManagementState(groupCode = groupCode, error = text(R.string.group_management_invalid_group))
             return
         }
         if (!forceRefresh && loadedKey == groupCode && _state.value.detail != null) return
@@ -120,7 +122,7 @@ class GroupManagementViewModel : ViewModel() {
                 latest.copy(
                     allMuted = before.allMuted,
                     busy = false,
-                    error = message?.takeIf { it.isNotBlank() } ?: "设置全员禁言失败",
+                    error = message?.takeIf { it.isNotBlank() } ?: text(R.string.group_management_mute_failed),
                 )
             }
         }
@@ -128,7 +130,7 @@ class GroupManagementViewModel : ViewModel() {
             _state.value = _state.value.copy(
                 allMuted = before.allMuted,
                 busy = false,
-                error = "群管理服务不可用",
+                error = text(R.string.group_management_unavailable),
             )
         }
     }
@@ -137,12 +139,12 @@ class GroupManagementViewModel : ViewModel() {
         val before = _state.value
         if (before.memberActionUid != null) return
         if (!before.canManage) {
-            _state.value = before.copy(memberActionError = "当前账号没有群管理权限")
+            _state.value = before.copy(memberActionError = text(R.string.group_management_no_permission))
             return
         }
         val uid = member.uid.trim()
         if (uid.isBlank()) {
-            _state.value = before.copy(memberActionError = "成员 UID 不可用")
+            _state.value = before.copy(memberActionError = text(R.string.group_management_member_uid_unavailable))
             return
         }
         _state.value = before.copy(memberActionUid = uid, memberActionError = null)
@@ -162,14 +164,14 @@ class GroupManagementViewModel : ViewModel() {
             } else {
                 latest.copy(
                     memberActionUid = null,
-                    memberActionError = message ?: "移出成员失败",
+                    memberActionError = message ?: text(R.string.group_management_kick_failed),
                 )
             }
         }
         if (!requested) {
             _state.value = _state.value.copy(
                 memberActionUid = null,
-                memberActionError = "群管理服务不可用",
+                memberActionError = text(R.string.group_management_unavailable),
             )
         }
     }
@@ -182,7 +184,7 @@ class GroupManagementViewModel : ViewModel() {
         val before = _state.value
         if (before.bulletinSaving) return
         if (!before.canManage) {
-            _state.value = before.copy(bulletinError = "当前账号没有发布群公告的权限")
+            _state.value = before.copy(bulletinError = text(R.string.group_management_bulletin_no_permission))
             return
         }
         _state.value = before.copy(bulletinSaving = true, bulletinError = null, bulletinMessage = null)
@@ -198,13 +200,13 @@ class GroupManagementViewModel : ViewModel() {
                 _state.value = latest.copy(
                     bulletinSaving = false,
                     bulletinError = null,
-                    bulletinMessage = "群公告已提交，正在刷新…",
+                    bulletinMessage = text(R.string.group_management_bulletin_refreshing),
                 )
                 refreshBulletins()
             } else {
                 _state.value = latest.copy(
                     bulletinSaving = false,
-                    bulletinError = message ?: "发布群公告失败",
+                    bulletinError = message ?: text(R.string.group_management_bulletin_failed),
                     bulletinMessage = null,
                 )
             }
@@ -212,7 +214,7 @@ class GroupManagementViewModel : ViewModel() {
         if (!requested) {
             _state.value = _state.value.copy(
                 bulletinSaving = false,
-                bulletinError = "群公告服务不可用",
+                bulletinError = text(R.string.group_management_bulletin_unavailable),
             )
         }
     }
@@ -234,4 +236,6 @@ class GroupManagementViewModel : ViewModel() {
     fun clearBulletinStatus() {
         _state.value = _state.value.copy(bulletinError = null, bulletinMessage = null)
     }
+
+    private fun text(id: Int): String = BaseApplication.getContext().getString(id)
 }

@@ -759,4 +759,19 @@
     <string name="qzone_unknown_error">未知错误</string>
     <string name="qzone_default_user">QQ用户</string>
     <string name="qzone_me">我</string>
+    <string name="group_management_role_owner">群主</string>
+    <string name="group_management_role_admin">管理员</string>
+    <string name="group_management_role_member">成员</string>
+    <string name="group_management_role_stranger">陌生人</string>
+    <string name="group_management_role_unknown">未知权限</string>
+    <string name="group_management_invalid_group">群号无效</string>
+    <string name="group_management_mute_failed">设置全员禁言失败</string>
+    <string name="group_management_unavailable">群管理服务不可用</string>
+    <string name="group_management_no_permission">当前账号没有群管理权限</string>
+    <string name="group_management_member_uid_unavailable">成员 UID 不可用</string>
+    <string name="group_management_kick_failed">移出成员失败</string>
+    <string name="group_management_bulletin_no_permission">当前账号没有发布群公告的权限</string>
+    <string name="group_management_bulletin_refreshing">群公告已提交，正在刷新…</string>
+    <string name="group_management_bulletin_failed">发布群公告失败</string>
+    <string name="group_management_bulletin_unavailable">群公告服务不可用</string>
 </resources>
