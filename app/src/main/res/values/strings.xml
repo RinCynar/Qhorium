@@ -800,4 +800,18 @@
     <string name="group_management_bulletin_refreshing">群公告已提交，正在刷新…</string>
     <string name="group_management_bulletin_failed">发布群公告失败</string>
     <string name="group_management_bulletin_unavailable">群公告服务不可用</string>
+    <string name="group_manage_refresh_permissions">刷新群权限</string>
+    <string name="group_manage_title">群管理</string>
+    <string name="group_manage_number">群号：%1$s</string>
+    <string name="group_manage_unknown">未知</string>
+    <string name="group_manage_current_role">当前身份：%1$s</string>
+    <string name="group_manage_load_failed">群管理信息加载失败</string>
+    <string name="group_manage_retry">重试</string>
+    <string name="group_manage_mute_permission">只有群主或管理员可以管理全员禁言</string>
+    <string name="group_manage_read_only">只读</string>
+    <string name="group_manage_mute_all">全员禁言</string>
+    <string name="group_manage_mute_enabled">当前已开启，点击可关闭</string>
+    <string name="group_manage_mute_disabled">允许群成员发言</string>
+    <string name="group_manage_remove_confirmation">移出成员需二次确认</string>
+    <string name="group_manage_members">成员管理</string>
 </resources>

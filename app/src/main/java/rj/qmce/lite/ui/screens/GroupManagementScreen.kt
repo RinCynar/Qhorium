@@ -24,6 +24,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
@@ -43,6 +44,7 @@ import androidx.wear.compose.material3.Text
 import androidx.wear.compose.material3.lazy.rememberTransformationSpec
 import androidx.wear.compose.material3.lazy.transformedHeight
 import rj.qmce.lite.data.chat.GroupMemberRepository
+import rj.qmce.lite.R
 import rj.qmce.lite.ui.wear.QmceConfirmScreen
 import rj.qmce.lite.ui.wear.QmceListHeader
 import rj.qmce.lite.viewmodel.GroupManagementState
@@ -126,12 +128,12 @@ fun GroupManagementScreen(
                         .padding(vertical = 2.dp),
                     transformation = SurfaceTransformation(transformationSpec),
                 ) {
-                    Icon(Icons.Default.Refresh, contentDescription = "刷新群权限")
+                    Icon(Icons.Default.Refresh, contentDescription = stringResource(R.string.group_manage_refresh_permissions))
                 }
             }
             item(key = "group-management-header") {
                 QmceListHeader(
-                    text = "群管理",
+                    text = stringResource(R.string.group_manage_title),
                     modifier = Modifier
                         .transformedHeight(this, transformationSpec)
                         .minimumVerticalContentPadding(ListHeaderDefaults.minimumTopListContentPadding),
@@ -147,12 +149,12 @@ fun GroupManagementScreen(
                     horizontalAlignment = Alignment.CenterHorizontally,
                 ) {
                     Text(
-                        "群号：${groupCode.takeIf { it > 0L } ?: "未知"}",
+                        stringResource(R.string.group_manage_number, groupCode.takeIf { it > 0L }?.toString() ?: stringResource(R.string.group_manage_unknown)),
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
                     Text(
-                        "当前身份：${state.roleLabel}",
+                        stringResource(R.string.group_manage_current_role, state.roleLabel),
                         style = MaterialTheme.typography.bodySmall,
                         color = if (state.canManage) {
                             MaterialTheme.colorScheme.primary
@@ -181,7 +183,7 @@ fun GroupManagementScreen(
                         horizontalAlignment = Alignment.CenterHorizontally,
                     ) {
                         Text(
-                            state.error ?: "群管理信息加载失败",
+                            state.error ?: stringResource(R.string.group_manage_load_failed),
                             color = MaterialTheme.colorScheme.error,
                             textAlign = TextAlign.Center,
                             style = MaterialTheme.typography.bodySmall,
@@ -190,7 +192,7 @@ fun GroupManagementScreen(
                             onClick = { vm.load(groupCode, forceRefresh = true) },
                             modifier = Modifier.padding(top = 4.dp),
                             colors = ButtonDefaults.filledTonalButtonColors(),
-                        ) { Text("重试") }
+                        ) { Text(stringResource(R.string.group_manage_retry)) }
                     }
                 }
             } else if (!state.canManage) {
@@ -204,8 +206,8 @@ fun GroupManagementScreen(
                             .padding(horizontal = 8.dp, vertical = 2.dp),
                         transformation = SurfaceTransformation(transformationSpec),
                         icon = { Icon(Icons.Default.Warning, contentDescription = null) },
-                        secondaryLabel = { Text("只有群主或管理员可以管理全员禁言") },
-                    ) { Text("只读") }
+                        secondaryLabel = { Text(stringResource(R.string.group_manage_mute_permission)) },
+                    ) { Text(stringResource(R.string.group_manage_read_only)) }
                 }
             } else {
                 item(key = "group-management-all-muted") {
@@ -218,9 +220,9 @@ fun GroupManagementScreen(
                             .transformedHeight(this, transformationSpec)
                             .padding(horizontal = 8.dp, vertical = 2.dp),
                         transformation = SurfaceTransformation(transformationSpec),
-                        label = { Text("全员禁言") },
+                        label = { Text(stringResource(R.string.group_manage_mute_all)) },
                         secondaryLabel = {
-                            Text(if (state.allMuted) "当前已开启，点击可关闭" else "允许群成员发言")
+                            Text(stringResource(if (state.allMuted) R.string.group_manage_mute_enabled else R.string.group_manage_mute_disabled))
                         },
                     )
                 }
@@ -235,8 +237,8 @@ fun GroupManagementScreen(
                         transformation = SurfaceTransformation(transformationSpec),
                         colors = ButtonDefaults.filledTonalButtonColors(),
                         icon = { Icon(Icons.Default.PersonRemove, contentDescription = null) },
-                        secondaryLabel = { Text("移出成员需二次确认") },
-                    ) { Text("成员管理") }
+                        secondaryLabel = { Text(stringResource(R.string.group_manage_remove_confirmation)) },
+                    ) { Text(stringResource(R.string.group_manage_members)) }
                 }
                 item(key = "group-management-bulletin") {
                     Button(

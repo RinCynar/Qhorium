@@ -14,6 +14,7 @@ import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.text.font.FontWeight
@@ -32,12 +33,13 @@ import androidx.wear.compose.material3.lazy.rememberTransformationSpec
 import androidx.wear.compose.material3.lazy.transformedHeight
 import coil3.compose.AsyncImage
 import mqq.app.AppRuntime
+import rj.qmce.lite.R
 import rj.qmce.lite.viewmodel.ContactsViewModel
 import java.io.File
 
 @Composable
 fun ContactPickerScreen(
-    title: String = "转发给",
+    title: String = stringResource(R.string.forward_to),
     runtime: AppRuntime? = null,
     contactsVm: ContactsViewModel,
     onSelect: (uid: String, uin: Long, name: String) -> Unit,
