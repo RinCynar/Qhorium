@@ -247,6 +247,7 @@ tasks.configureEach {
 dependencies {
     // QQ API：单 jar（含 Metadata）；R8 靠 -dontoptimize 规避大 Metadata NPE
     implementation(files("libs/qq-sdk.jar"))
+    implementation(files("libs/wxvad-runtime.jar"))
     implementation(libs.commons.lang3)
     // 新版jar不需要这个了
     //implementation(files("libs/qav-runtime.jar"))
