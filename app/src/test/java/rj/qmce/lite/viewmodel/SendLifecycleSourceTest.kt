@@ -1,0 +1,40 @@
+package rj.qmce.lite.viewmodel
+
+import org.junit.Assert.assertTrue
+import org.junit.Test
+import java.io.File
+
+class SendLifecycleSourceTest {
+    @Test
+    fun sendAcknowledgementsRefreshOnlyTextAndVoiceInOpenChat() {
+        val source = File("src/main/java/rj/qmce/lite/viewmodel/ChatDetailViewModel.kt").readText()
+
+        val textCallback = source.substringAfter("fun sendText(text: String, replyTarget: ReplyTarget?)")
+            .substringBefore("private fun createReplyElement")
+        assertTrue(textCallback.contains("mergeSentMessageIntoOpenChat(c, rec)"))
+
+        val voiceCallback = source.substringAfter("fun sendVoice(recordedFile: File")
+            .substringBefore("fun sendFile(context: Context")
+        assertTrue(voiceCallback.contains("ptt.progress = null"))
+        assertTrue(voiceCallback.contains("mergeSentMessageIntoOpenChat(c, rec, ptt.md5HexStr)"))
+
+        val imageCallback = source.substringAfter("fun sendImage(context: Context")
+            .substringBefore("fun sendVideo(context: Context")
+        val videoCallback = source.substringAfter("fun sendVideo(context: Context")
+            .substringBefore("private fun seventyPercent()")
+        assertTrue(!imageCallback.contains("mergeSentMessageIntoOpenChat"))
+        assertTrue(!videoCallback.contains("mergeSentMessageIntoOpenChat"))
+    }
+
+    @Test
+    fun openChatRefreshIsSessionAndContactScoped() {
+        val source = File("src/main/java/rj/qmce/lite/viewmodel/ChatDetailViewModel.kt").readText()
+        val refresh = source.substringAfter("private fun mergeSentMessageIntoOpenChat(")
+            .substringBefore("private fun sameMessageKey(")
+
+        assertTrue(refresh.contains("isCurrentSession(session)"))
+        assertTrue(refresh.contains("belongsToContact(record, expected)"))
+        assertTrue(refresh.contains("mergeMessages(listOf(record), expected)"))
+        assertTrue(refresh.contains("if (changed && isCurrentSession(session)) emitMessages()"))
+    }
+}

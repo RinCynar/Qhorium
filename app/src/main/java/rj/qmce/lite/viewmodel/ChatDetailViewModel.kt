@@ -1142,6 +1142,8 @@ class ChatDetailViewModel(application: Application) : AndroidViewModel(applicati
                             field.set(rec, arrayListOf(element))
                         }
                         RecentMessageStore.put(peerId, rec)
+                        ptt.progress = null
+                        mergeSentMessageIntoOpenChat(c, rec, ptt.md5HexStr)
                         clearStatus()
                     } else {
                         setStatus(UiText.StringResource(R.string.chat_status_send_voice_failed, errMsg.orEmpty()))
@@ -1642,6 +1644,7 @@ class ChatDetailViewModel(application: Application) : AndroidViewModel(applicati
                     f.set(rec, elements)
                 }
                 RecentMessageStore.put(peerId, rec)
+                mergeSentMessageIntoOpenChat(c, rec)
                 Log.d(TAG, "sendMsg: put to RecentMessageStore id=$peerId")
             } else {
                 setStatus(UiText.StringResource(R.string.chat_status_send_failed, errMsg.orEmpty()))
@@ -1774,6 +1777,32 @@ class ChatDetailViewModel(application: Application) : AndroidViewModel(applicati
                 .thenBy { it.clientSeq })
             changed
         }
+
+    private fun mergeSentMessageIntoOpenChat(
+        expected: Contact,
+        record: MsgRecord,
+        completedVoiceMd5: String? = null,
+    ) {
+        val session = chatSession.get()
+        if (!isCurrentSession(session) || !belongsToContact(record, expected)) return
+        var changed = mergeMessages(listOf(record), expected) > 0
+        if (!completedVoiceMd5.isNullOrBlank()) {
+            changed = synchronized(messageLock) {
+                var voiceChanged = false
+                msgList.filter { belongsToContact(it, expected) }.forEach { message ->
+                    message.elements.orEmpty()
+                        .mapNotNull { it.pttElement }
+                        .filter { it.md5HexStr == completedVoiceMd5 && it.progress == 0 }
+                        .forEach {
+                            it.progress = null
+                            voiceChanged = true
+                        }
+                }
+                voiceChanged
+            } || changed
+        }
+        if (changed && isCurrentSession(session)) emitMessages()
+    }
 
     private fun sameMessageKey(first: MsgRecord, second: MsgRecord): Boolean {
         if (first.chatType != second.chatType || first.peerUid != second.peerUid) return false
