@@ -1,4 +1,12 @@
 <resources>
+    <string name="member_profile_copy_qq">复制 QQ 号</string>
+    <string name="member_profile_level">群等级</string>
+    <string name="member_profile_level_value">LV%1$d</string>
+    <string name="member_profile_group_code">群号</string>
+    <string name="member_profile_nickname">昵称</string>
+    <string name="member_profile_owner">群主</string>
+    <string name="member_profile_admin">管理员</string>
+    <string name="member_profile_stranger">陌生人</string>
     <string name="qzone_runtime_unavailable">运行服务不可用</string>
     <string name="qzone_account_invalid">当前账号无效</string>
     <string name="qzone_packet_error">请求构造失败</string>
