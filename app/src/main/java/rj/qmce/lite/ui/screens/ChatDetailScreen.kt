@@ -679,6 +679,15 @@ fun ChatDetailScreen(
                                 state = listState,
                                 contentPadding = contentPadding,
                             ) {
+                                if (timelineItems.isEmpty()) {
+                                    item(key = "empty-chat-timeline") {
+                                        Spacer(
+                                            modifier = Modifier
+                                                .fillMaxWidth()
+                                                .height(1.dp),
+                                        )
+                                    }
+                                }
                                 items(
                                     items = timelineItems,
                                     key = { item -> item.key },

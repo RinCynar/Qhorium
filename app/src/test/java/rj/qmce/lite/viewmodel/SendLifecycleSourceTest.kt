@@ -6,6 +6,22 @@ import java.io.File
 
 class SendLifecycleSourceTest {
     @Test
+    fun emptyChatTimelineStillProvidesScaffoldContentAndInputAction() {
+        val source = File("src/main/java/rj/qmce/lite/ui/screens/ChatDetailScreen.kt").readText()
+        val chatTimeline = source.substringAfter("TransformingLazyColumn(\n                                modifier = Modifier.fillMaxSize(),")
+            .substringBefore("val showScrollToBottom")
+
+        assertTrue(chatTimeline.contains("if (timelineItems.isEmpty())"))
+        assertTrue(chatTimeline.contains("item(key = \"empty-chat-timeline\")"))
+        assertTrue(chatTimeline.contains("items(\n                                    items = timelineItems"))
+
+        val scaffold = source.substringAfter("QmceScreenScaffold(\n                                scrollState = listState,")
+            .substringBefore("val showScrollToBottom")
+        assertTrue(scaffold.contains("edgeButton = {"))
+        assertTrue(scaffold.contains("onClick = onOpenComposerMenu"))
+    }
+
+    @Test
     fun sendAcknowledgementsRefreshOnlyTextAndVoiceInOpenChat() {
         val source = File("src/main/java/rj/qmce/lite/viewmodel/ChatDetailViewModel.kt").readText()
 
