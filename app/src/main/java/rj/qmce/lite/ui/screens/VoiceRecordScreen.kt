@@ -5,6 +5,7 @@ import android.content.pm.PackageManager
 import android.os.Handler
 import android.os.Looper
 import android.os.SystemClock
+import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
@@ -338,6 +339,26 @@ fun VoiceRecordScreen(
         onBack()
     }
 
+    fun cancelReadyVoice(file: File, pcmFile: File) {
+        translationRequestId++
+        file.delete()
+        pcmFile.delete()
+        onBack()
+    }
+
+    BackHandler(
+        enabled = recordState is VoiceRecordState.Ready ||
+            recordState is VoiceRecordState.Translating ||
+            recordState is VoiceRecordState.Transcribed,
+    ) {
+        when (val state = recordState) {
+            is VoiceRecordState.Ready -> cancelReadyVoice(state.file, state.pcmFile)
+            is VoiceRecordState.Translating -> cancelTranslation()
+            is VoiceRecordState.Transcribed -> cancelReadyVoice(state.file, state.pcmFile)
+            else -> Unit
+        }
+    }
+
     fun useTranscribedText(state: VoiceRecordState.Transcribed) {
         state.file.delete()
         state.pcmFile.delete()
@@ -529,16 +550,16 @@ fun VoiceRecordScreen(
                 is VoiceRecordState.Ready -> {
                     val state = recordState as VoiceRecordState.Ready
                     ButtonGroup(modifier = Modifier.fillMaxWidth()) {
-                        val retryInteraction = remember { MutableInteractionSource() }
+                        val cancelInteraction = remember { MutableInteractionSource() }
                         CompactButton(
-                            onClick = { resetReadyState(state) },
-                            modifier = Modifier.weight(1f).animateWidth(retryInteraction),
-                            interactionSource = retryInteraction,
+                            onClick = { cancelReadyVoice(state.file, state.pcmFile) },
+                            modifier = Modifier.weight(1f).animateWidth(cancelInteraction),
+                            interactionSource = cancelInteraction,
                             colors = ButtonDefaults.buttonColors(
                                 containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
                                 contentColor = MaterialTheme.colorScheme.onSurface,
                             ),
-                            icon = { Icon(Icons.Default.Refresh, contentDescription = stringResource(R.string.voice_record_cd_rerecord)) },
+                            icon = { Icon(Icons.Default.Close, contentDescription = stringResource(R.string.common_cancel)) },
                         )
                         val translateInteraction = remember { MutableInteractionSource() }
                         CompactButton(
@@ -586,7 +607,13 @@ fun VoiceRecordScreen(
                                 containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
                                 contentColor = MaterialTheme.colorScheme.onSurface,
                             ),
-                            icon = { Icon(Icons.Default.Close, contentDescription = stringResource(R.string.voice_record_cd_cancel_transcribe)) },
+                            icon = { Icon(Icons.Default.Close, contentDescription = stringResource(R.string.common_cancel)) },
+                        )
+                        CompactButton(
+                            onClick = {},
+                            enabled = false,
+                            modifier = Modifier.weight(1f),
+                            icon = { Icon(Icons.Default.TextFields, contentDescription = stringResource(R.string.voice_record_cd_to_text)) },
                         )
                         val sendOriginalInteraction = remember { MutableInteractionSource() }
                         CompactButton(
@@ -606,7 +633,7 @@ fun VoiceRecordScreen(
                                 containerColor = MaterialTheme.colorScheme.primary,
                                 contentColor = MaterialTheme.colorScheme.onPrimary,
                             ),
-                            icon = { Icon(Icons.AutoMirrored.Filled.Send, contentDescription = stringResource(R.string.voice_record_cd_send_original)) },
+                            icon = { Icon(Icons.AutoMirrored.Filled.Send, contentDescription = stringResource(R.string.common_send)) },
                         )
                     }
                 }
@@ -614,16 +641,16 @@ fun VoiceRecordScreen(
                 is VoiceRecordState.Transcribed -> {
                     val state = recordState as VoiceRecordState.Transcribed
                     ButtonGroup(modifier = Modifier.fillMaxWidth()) {
-                        val retryInteraction = remember { MutableInteractionSource() }
+                        val cancelInteraction = remember { MutableInteractionSource() }
                         CompactButton(
-                            onClick = { resetTranscribedState(state) },
-                            modifier = Modifier.weight(1f).animateWidth(retryInteraction),
-                            interactionSource = retryInteraction,
+                            onClick = { cancelReadyVoice(state.file, state.pcmFile) },
+                            modifier = Modifier.weight(1f).animateWidth(cancelInteraction),
+                            interactionSource = cancelInteraction,
                             colors = ButtonDefaults.buttonColors(
                                 containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
                                 contentColor = MaterialTheme.colorScheme.onSurface,
                             ),
-                            icon = { Icon(Icons.Default.Refresh, contentDescription = stringResource(R.string.voice_record_cd_rerecord)) },
+                            icon = { Icon(Icons.Default.Close, contentDescription = stringResource(R.string.common_cancel)) },
                         )
                         val useTextInteraction = remember { MutableInteractionSource() }
                         CompactButton(
@@ -634,7 +661,7 @@ fun VoiceRecordScreen(
                                 containerColor = MaterialTheme.colorScheme.primary,
                                 contentColor = MaterialTheme.colorScheme.onPrimary,
                             ),
-                            icon = { Icon(Icons.Default.Check, contentDescription = stringResource(R.string.voice_record_cd_use_text)) },
+                            icon = { Icon(Icons.Default.Check, contentDescription = stringResource(R.string.voice_record_cd_to_text)) },
                         )
                         val sendOriginalInteraction = remember { MutableInteractionSource() }
                         CompactButton(
@@ -654,7 +681,7 @@ fun VoiceRecordScreen(
                                 containerColor = MaterialTheme.colorScheme.secondaryContainer,
                                 contentColor = MaterialTheme.colorScheme.onSecondaryContainer,
                             ),
-                            icon = { Icon(Icons.AutoMirrored.Filled.Send, contentDescription = stringResource(R.string.voice_record_cd_send_original)) },
+                            icon = { Icon(Icons.AutoMirrored.Filled.Send, contentDescription = stringResource(R.string.common_send)) },
                         )
                     }
                 }

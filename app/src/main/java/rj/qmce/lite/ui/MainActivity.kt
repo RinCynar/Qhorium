@@ -81,6 +81,7 @@ import rj.qmce.lite.data.LoginPrefs
 import rj.qmce.lite.data.OnlineStatus
 import rj.qmce.lite.data.chat.GroupMemberRepository
 import rj.qmce.lite.data.chat.MessageNavigationSnapshot
+import rj.qmce.lite.data.chat.DraftStore
 import rj.qmce.lite.data.emotion.EmotionRepository
 import rj.qmce.lite.data.reporting.LocalOfficialReportHost
 import rj.qmce.lite.data.reporting.OfficialReportBridge
@@ -519,7 +520,12 @@ private fun WearApp() {
                     navController.navigate("chat") { launchSingleTop = true }
                 }
                 LaunchedEffect(currentNavRoute, selectedContact?.peerUid, selectedContact?.chatType) {
-                    if (currentNavRoute == "chat") {
+                    val chatRoutes = setOf(
+                        "chat", "chatInput", "voiceRecord", "chatSettings", "groupManagement",
+                        "chatMembers", "groupInfo", "groupMemberProfile", "singleEmotionPicker",
+                        "contactPicker",
+                    )
+                    if (currentNavRoute in chatRoutes) {
                         val contact = selectedContact
                         QmceForegroundSession.setActiveChat(contact?.peerUid, contact?.chatType)
                         contact?.peerUid?.let { uid ->
@@ -538,6 +544,24 @@ private fun WearApp() {
                         }
                     } else {
                         QmceForegroundSession.setActiveChat(null, null)
+                    }
+                }
+                var draftChat by remember { mutableStateOf<Pair<String, Int>?>(null) }
+                LaunchedEffect(currentNavRoute, selectedContact?.peerUid, selectedContact?.chatType) {
+                    val chatRoutes = setOf(
+                        "chat", "chatInput", "voiceRecord", "chatSettings", "groupManagement",
+                        "chatMembers", "groupInfo", "groupMemberProfile", "singleEmotionPicker",
+                        "contactPicker",
+                    )
+                    val currentKey = selectedContact?.peerUid?.let { it to (selectedContact?.chatType ?: 1) }
+                    if (currentNavRoute in chatRoutes) {
+                        if (draftChat != null && draftChat != currentKey) {
+                            draftChat?.let { DraftStore.clear(context, it.first, it.second) }
+                        }
+                        draftChat = currentKey
+                    } else {
+                        draftChat?.let { DraftStore.clear(context, it.first, it.second) }
+                        draftChat = null
                     }
                 }
                 SwipeDismissableNavHost(
@@ -936,6 +960,7 @@ private fun WearApp() {
                         VoiceRecordScreen(
                             onSendVoice = { file, durationMillis, formatType ->
                                 chatDetailVm.sendVoice(file, durationMillis, formatType)
+                                navController.popBackStack("chat", inclusive = false)
                             },
                             onTranscribedText = { text ->
                                 chatDetailVm.setPendingVoiceText(text)
@@ -949,7 +974,11 @@ private fun WearApp() {
                                 }
                             },
                             isGroup = chatDetailVm.currentChatType == 2,
-                            onBack = { navController.popBackStack() },
+                            onBack = {
+                                if (navController.currentDestination?.route == "voiceRecord") {
+                                    navController.popBackStack()
+                                }
+                            },
                         )
                     }
                     composable("settings") {

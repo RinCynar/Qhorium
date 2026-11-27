@@ -172,7 +172,9 @@ fun ChatInputScreen(
 
     LaunchedEffect(pendingVoiceText) {
         val text = pendingVoiceText ?: return@LaunchedEffect
-        textFieldValue = TextFieldValue(text, TextRange(text.length))
+        val separator = if (textFieldValue.text.isNotBlank() && !textFieldValue.text.last().isWhitespace()) " " else ""
+        val appended = textFieldValue.text + separator + text
+        textFieldValue = TextFieldValue(appended, TextRange(appended.length))
         imageSlots.clear()
         faceSlots.clear()
         atSlots.clear()
