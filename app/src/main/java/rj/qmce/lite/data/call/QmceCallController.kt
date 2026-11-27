@@ -9,6 +9,7 @@ import android.os.IBinder
 import android.os.Looper
 import android.os.SystemClock
 import android.util.Log
+import com.tencent.qphone.base.util.BaseApplication
 import com.tencent.aidl.IQavBusinessCallback
 import com.tencent.aidl.IQavInterface
 import com.tencent.qqnt.qav_component_impl.qav.bussiness.QavBussinessCtrl
@@ -18,6 +19,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import mqq.app.MobileQQ
 import rj.qmce.lite.QmceApplication
+import rj.qmce.lite.R
 import rj.qmce.lite.kernel.KernelBridge
 import rj.qmce.lite.ui.call.QmceCallActivity
 
@@ -96,7 +98,7 @@ object QmceCallController {
             val binder = service as? IQavInterface
             if (binder == null) {
                 Log.e(TAG, "QAV service returned an incompatible binder: $service")
-                end("通话服务不可用")
+                end(text(R.string.call_service_unavailable))
                 return
             }
             qavBinder = binder
@@ -114,7 +116,7 @@ object QmceCallController {
                 (phase == CallPhase.Incoming || phase == CallPhase.Idle) &&
                 runCatching { binder.A() }.getOrDefault(true)
             ) {
-                end(if (phase == CallPhase.Incoming) "通话邀请已失效" else "通话已结束")
+                end(text(if (phase == CallPhase.Incoming) R.string.call_invite_expired else R.string.call_ended))
                 return
             }
             installBusinessCallback(binder)
@@ -128,7 +130,7 @@ object QmceCallController {
             businessCallback = null
             Log.w(TAG, "QAV service disconnected")
             if (_state.value.phase in activePhases || _state.value.phase == CallPhase.Incoming) {
-                end("通话服务已断开")
+                end(text(R.string.call_service_disconnected))
             } else {
                 releaseServiceBinding(stopService = false)
             }
@@ -139,7 +141,7 @@ object QmceCallController {
             businessCallback = null
             Log.w(TAG, "QAV service binding died")
             if (_state.value.phase in activePhases || _state.value.phase == CallPhase.Incoming) {
-                end("通话服务已断开")
+                end(text(R.string.call_service_disconnected))
             } else {
                 releaseServiceBinding(stopService = false)
             }
@@ -148,7 +150,7 @@ object QmceCallController {
         override fun onNullBinding(name: ComponentName?) {
             qavBinder = null
             businessCallback = null
-            end("通话服务不可用")
+            end(text(R.string.call_service_unavailable))
         }
     }
 
@@ -163,10 +165,10 @@ object QmceCallController {
         applicationContext = appContext
         val runtime = QmceApplication.ensureRuntime()
         if (!hasUsableLoginSession(runtime)) {
-            return CallStartResult.Rejected("登录状态不可用")
+            return CallStartResult.Rejected(text(R.string.call_login_unavailable))
         }
         val resolvedUin = resolvePeerUin(peerUid, peerUin)
-            ?: return CallStartResult.Rejected("无法获取对方 QQ 号")
+            ?: return CallStartResult.Rejected(text(R.string.call_peer_qq_unavailable))
         val peer = CallPeer(
             uin = resolvedUin,
             uid = peerUid,
@@ -182,7 +184,7 @@ object QmceCallController {
             val existing = QavBussinessCtrl.t().i.b
             if (existing != null) {
                 if (!existing.b() && !existing.c()) {
-                    return CallStartResult.Rejected("已有通话进行中")
+                    return CallStartResult.Rejected(text(R.string.call_already_active))
                 }
                 clearStaleQavSession(
                     _state.value.peer?.uin ?: existing.e.takeIf { it > 0L }?.toString(),
@@ -209,8 +211,8 @@ object QmceCallController {
             CallStartResult.Requested
         }.getOrElse { error ->
             Log.e(TAG, "start outgoing call failed", error)
-            end("发起通话失败：${error.javaClass.simpleName}")
-            CallStartResult.Failed("发起通话失败：${error.javaClass.simpleName}")
+            end(text(R.string.call_start_failed, error.javaClass.simpleName))
+            CallStartResult.Failed(text(R.string.call_start_failed, error.javaClass.simpleName))
         }
     }
 
@@ -257,7 +259,7 @@ object QmceCallController {
         runCatching { bindCallService(appContext) }
             .onFailure {
                 Log.e(TAG, "bind call service from activity failed", it)
-                end("通话服务不可用")
+                end(text(R.string.call_service_unavailable))
             }
     }
 
@@ -273,7 +275,7 @@ object QmceCallController {
                 runCatching { bindCallService(context) }
                     .onFailure {
                         Log.e(TAG, "bind service for accept failed", it)
-                        end("接听失败：${it.javaClass.simpleName}")
+                        end(text(R.string.call_accept_failed, it.javaClass.simpleName))
                     }
             }
             _state.value = current.copy(phase = CallPhase.Connecting)
@@ -293,7 +295,7 @@ object QmceCallController {
             qavBinder?.q(peer.uin, REJECT_REASON_DECLINED)
                 ?: QavBussinessCtrl.t().v(peer.uin, REJECT_REASON_DECLINED)
         }.onFailure { Log.w(TAG, "reject incoming call failed", it) }
-        end("已拒绝")
+        end(text(R.string.call_declined))
     }
 
     fun hangUp() {
@@ -308,12 +310,12 @@ object QmceCallController {
                 ?: QavBussinessCtrl.t().q(peer.uin, CLOSE_REASON_HANG_UP)
         }.onFailure { error ->
             Log.w(TAG, "hang up call failed", error)
-            end("通话已结束")
+            end(text(R.string.call_ended))
         }
         mainHandler.postDelayed({
             if (generation == activeGeneration && _state.value.phase == CallPhase.Ending) {
                 clearStaleQavSession(peer.uin)
-                end("通话已结束")
+                end(text(R.string.call_ended))
             }
         }, HANGUP_FALLBACK_DELAY_MS)
     }
@@ -471,7 +473,7 @@ object QmceCallController {
                 Log.d(TAG, "official outgoing call started: ${outgoing.peer.uin}")
             }.onFailure {
                 Log.e(TAG, "official outgoing call start failed", it)
-                end("发起通话失败：${it.javaClass.simpleName}")
+                end(text(R.string.call_start_failed, it.javaClass.simpleName))
             }
         }
 
@@ -501,7 +503,7 @@ object QmceCallController {
             )
         }.onFailure { error ->
             Log.e(TAG, "accept incoming call failed", error)
-            end("接听失败：${error.javaClass.simpleName}")
+            end(text(R.string.call_accept_failed, error.javaClass.simpleName))
         }
     }
 
@@ -581,7 +583,7 @@ object QmceCallController {
             } else {
                 current.connectedAtElapsedRealtime
             },
-            endMessage = if (phase == CallPhase.Ended) current.endMessage ?: "通话已结束" else null,
+            endMessage = if (phase == CallPhase.Ended) current.endMessage ?: text(R.string.call_ended) else null,
         )
     }
 
@@ -770,10 +772,13 @@ object QmceCallController {
     }
 
     private fun reasonText(reason: Int): String = when (reason) {
-        REJECT_REASON_DECLINED -> "对方已拒绝"
-        CLOSE_REASON_HANG_UP -> "通话已结束"
-        else -> "通话已结束"
+        REJECT_REASON_DECLINED -> text(R.string.call_peer_declined)
+        CLOSE_REASON_HANG_UP -> text(R.string.call_ended)
+        else -> text(R.string.call_ended)
     }
+
+    private fun text(id: Int, vararg args: Any): String =
+        BaseApplication.getContext().getString(id, *args)
 
     private val activePhases = setOf(CallPhase.Outgoing, CallPhase.Connecting, CallPhase.Active)
 

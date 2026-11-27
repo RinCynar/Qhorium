@@ -26,6 +26,7 @@ import mqq.app.AppRuntime
 import mqq.app.MobileQQ
 import oicq.wlogin_sdk.tools.ErrMsg
 import rj.qmce.lite.BuildConfig
+import rj.qmce.lite.R
 import rj.qmce.lite.QmceApplication
 import rj.qmce.lite.data.LoginPrefs
 import rj.qmce.lite.kernel.KernelBridge
@@ -73,7 +74,7 @@ class AuthViewModel : ViewModel() {
     private val _qrBitmap = MutableStateFlow<Bitmap?>(null)
     val qrBitmap: StateFlow<Bitmap?> = _qrBitmap
 
-    private val _statusText = MutableStateFlow("未初始化")
+    private val _statusText = MutableStateFlow(text(R.string.login_status_uninitialized))
     val statusText: StateFlow<String> = _statusText
 
     private val _qrRemainingSec = MutableStateFlow(0L)
@@ -116,11 +117,11 @@ class AuthViewModel : ViewModel() {
             val services = awaitLoginServices()
             if (services != null) {
                 if (_loginUiState.value == LoginUiState.Idle) {
-                    _statusText.value = "就绪"
+                    _statusText.value = text(R.string.login_status_ready)
                 }
                 appendLog("runtime ready=${services.runtime}, service=${services.wtService.javaClass.name}")
             } else if (_loginUiState.value == LoginUiState.Idle) {
-                _statusText.value = "登录服务未就绪"
+                _statusText.value = text(R.string.login_service_not_ready)
             }
         }
     }
@@ -128,7 +129,7 @@ class AuthViewModel : ViewModel() {
     fun fetchQrCode() {
         val generation = beginRequest()
         viewModelScope.launch {
-            setState(LoginUiState.Preparing, "正在准备登录", busy = true)
+            setState(LoginUiState.Preparing, text(R.string.login_status_preparing), busy = true)
             var services: LoginServices? = null
             for (attempt in 1..MAX_QR_FETCH_ATTEMPTS) {
                 if (!isCurrent(generation)) return@launch
@@ -141,7 +142,7 @@ class AuthViewModel : ViewModel() {
                 if (attempt == MAX_QR_FETCH_ATTEMPTS) {
                     failRequest(
                         generation,
-                        "登录服务初始化超时",
+                        text(R.string.login_service_init_timeout),
                         detail = "awaitLoginServices timed out after ${SERVICE_INIT_TIMEOUT_MS}ms",
                     )
                     return@launch
@@ -149,7 +150,7 @@ class AuthViewModel : ViewModel() {
             }
             val readyServices = services ?: return@launch
 
-            setState(LoginUiState.RequestingQr, "正在获取二维码", busy = true)
+            setState(LoginUiState.RequestingQr, text(R.string.login_status_requesting_qr), busy = true)
             val observer = makeObserver(generation)
             loginObserver = observer
             val registered = runCatching {
@@ -158,14 +159,14 @@ class AuthViewModel : ViewModel() {
             }
                 .onFailure {
                     QmceLog.e(TAG, "auth: registObserver failed gen=$generation", it)
-                    appendLog("注册登录观察者失败: ${it.message}")
+                    appendLog(text(R.string.login_observer_register_failed, it.message.orEmpty()))
                 }
                 .isSuccess
             if (!registered || !isCurrent(generation)) {
                 if (isCurrent(generation)) {
                     failRequest(
                         generation,
-                        "登录服务初始化失败",
+                        text(R.string.login_service_init_failed),
                         detail = "registObserver failed gen=$generation",
                     )
                 }
@@ -191,7 +192,7 @@ class AuthViewModel : ViewModel() {
                         if (attempt < MAX_QR_FETCH_ATTEMPTS) continue
                         failRequest(
                             generation,
-                            "二维码请求超时",
+                            text(R.string.login_qr_request_timeout),
                             detail = "fetchCodeSigVerifyLogin timed out after ${FETCH_TIMEOUT_MS}ms appId=$LOGIN_APP_ID",
                         )
                     }
@@ -199,7 +200,7 @@ class AuthViewModel : ViewModel() {
                         if (attempt < MAX_QR_FETCH_ATTEMPTS) continue
                         failRequest(
                             generation,
-                            "二维码请求异常: ${fetchResult.exceptionOrNull()?.message ?: "未知错误"}",
+                            text(R.string.login_qr_request_exception, fetchResult.exceptionOrNull()?.message ?: text(R.string.login_fetch_qr_error_unknown)),
                             detail = "fetchCodeSigVerifyLogin threw",
                             throwable = fetchResult.exceptionOrNull(),
                         )
@@ -208,13 +209,13 @@ class AuthViewModel : ViewModel() {
                         if (attempt < MAX_QR_FETCH_ATTEMPTS) continue
                         failRequest(
                             generation,
-                            "二维码请求失败 (${fetchResult.getOrThrow()})",
+                            text(R.string.login_qr_request_failed, fetchResult.getOrThrow()),
                             detail = "fetchCodeSigVerifyLogin ret=${fetchResult.getOrThrow()} appId=$LOGIN_APP_ID",
                         )
                     }
                     else -> {
                         appendLog("fetch=${fetchResult.getOrThrow()}")
-                        armCallbackWatchdog(generation, "二维码回调超时")
+                        armCallbackWatchdog(generation, text(R.string.login_qr_callback_timeout))
                         return@launch
                     }
                 }
@@ -232,7 +233,7 @@ class AuthViewModel : ViewModel() {
         expireTimeSec = 0L
         remainingSec = 0L
         _qrRemainingSec.value = 0L
-        _statusText.value = if (wtService != null) "就绪" else "未初始化"
+        _statusText.value = if (wtService != null) text(R.string.login_status_ready) else text(R.string.login_status_uninitialized)
         _loginUiState.value = LoginUiState.Idle
         _isBusy.value = false
     }
@@ -245,18 +246,18 @@ class AuthViewModel : ViewModel() {
             viewModelScope.launch {
                 if (!KernelBridge.areCoreServicesReady()) {
                     setState(
-                        LoginUiState.Error("会话未就绪，请重试"),
-                        "会话未就绪，请重试",
+                        LoginUiState.Error(text(R.string.login_session_not_ready)),
+                        text(R.string.login_session_not_ready),
                         busy = false,
                     )
                     return@launch
                 }
-                setState(LoginUiState.Binding, "正在进入…", busy = true)
+                setState(LoginUiState.Binding, text(R.string.login_status_binding), busy = true)
                 _loginResult.emit(pending)
                 pendingLoginResult = null
             }
         } else {
-            setState(LoginUiState.WaitingPhoneConfirm, "已同意，等待手机确认", busy = false)
+            setState(LoginUiState.WaitingPhoneConfirm, text(R.string.login_waiting_phone_confirm_accepted), busy = false)
         }
     }
 
@@ -361,10 +362,10 @@ class AuthViewModel : ViewModel() {
 
     private fun expireRequest(generation: Long) {
         if (!isCurrent(generation)) return
-        appendLog("二维码已过期")
+        appendLog(text(R.string.login_qr_expired_status))
         invalidateRequest(clearQr = false)
         _loginUiState.value = LoginUiState.Expired
-        _statusText.value = "二维码已过期"
+        _statusText.value = text(R.string.login_qr_expired_status)
         _qrRemainingSec.value = 0L
         _isBusy.value = false
     }
@@ -385,7 +386,7 @@ class AuthViewModel : ViewModel() {
                 // Same QR sig is effectively one-shot; retrying without a fresh code rarely helps.
                 failRequest(
                     generation,
-                    "登录票据返回超时，请刷新二维码重试",
+                    text(R.string.login_ticket_timeout),
                     detail = "type=3 watchdog after ${CALLBACK_TIMEOUT_MS}ms " +
                         "attempt=$ticketAttempt transition=${QmceApplication.isLoginTransitionActive()} " +
                         "observer=${loginObserver != null} runtime=$appRuntime",
@@ -399,11 +400,11 @@ class AuthViewModel : ViewModel() {
         val account = ticketAccount
         val service = wtService
         if (account.isNullOrBlank()) {
-            failRequest(generation, "登录服务未返回账号")
+            failRequest(generation, text(R.string.login_account_missing))
             return
         }
         if (service == null) {
-            failRequest(generation, "登录服务已断开")
+            failRequest(generation, text(R.string.login_service_disconnected))
             return
         }
 
@@ -413,9 +414,9 @@ class AuthViewModel : ViewModel() {
         setState(
             LoginUiState.ExchangingTicket,
             if (attempt == 1) {
-                "正在换取登录票据..."
+                text(R.string.login_ticket_exchanging)
             } else {
-                "换票失败，正在重试 ($attempt/$MAX_TICKET_ATTEMPTS)"
+                text(R.string.login_ticket_retrying, attempt, MAX_TICKET_ATTEMPTS)
             },
             busy = true,
         )
@@ -435,12 +436,12 @@ class AuthViewModel : ViewModel() {
             when {
                 result.isFailure -> scheduleTicketRetry(
                     generation,
-                    "请求登录票据异常: ${result.exceptionOrNull()?.message ?: "未知错误"}",
+                    text(R.string.login_ticket_exception, result.exceptionOrNull()?.message ?: text(R.string.login_fetch_qr_error_unknown)),
                 )
 
                 immediateRet != 0 -> scheduleTicketRetry(
                     generation,
-                    "换取登录票据失败 ($immediateRet)",
+                    text(R.string.login_ticket_failed, immediateRet ?: 0),
                 )
 
                 _loginUiState.value == LoginUiState.ExchangingTicket && ticketAttempt == attempt -> {
@@ -455,11 +456,11 @@ class AuthViewModel : ViewModel() {
         if (!isCurrent(generation)) return
         callbackWatchdogJob?.cancel()
         if (ticketAttempt >= MAX_TICKET_ATTEMPTS) {
-            failRequest(generation, "$reason，请刷新二维码重试")
+            failRequest(generation, text(R.string.login_ticket_retry_final, reason))
             return
         }
-        appendLog("$reason，准备重试 ${ticketAttempt + 1}/$MAX_TICKET_ATTEMPTS")
-        _statusText.value = "$reason，准备重试..."
+        appendLog(text(R.string.login_ticket_retry_status, reason, ticketAttempt + 1, MAX_TICKET_ATTEMPTS))
+        _statusText.value = text(R.string.login_ticket_retry_status, reason, ticketAttempt + 1, MAX_TICKET_ATTEMPTS)
         _isBusy.value = true
         ticketRetryJob?.cancel()
         ticketRetryJob = viewModelScope.launch {
@@ -480,7 +481,7 @@ class AuthViewModel : ViewModel() {
                 if (expireTimeSec > 0 && _loginUiState.value == LoginUiState.QrReady) {
                     remainingSec = ((expireTimeSec * 1000L - elapsed) / 1000L).coerceAtLeast(0L)
                     _qrRemainingSec.value = remainingSec
-                    _statusText.value = "请扫码 (${remainingSec}s)"
+                    _statusText.value = text(R.string.login_qr_scan_status, remainingSec)
                 }
                 val queryRet = withContext(Dispatchers.IO) {
                     runCatching { service.queryCodeResult(null) }.getOrDefault(-1)
@@ -511,7 +512,7 @@ class AuthViewModel : ViewModel() {
                     viewModelScope.launch {
                         failRequest(
                             generation,
-                            "登录服务返回异常",
+                            text(R.string.login_service_error),
                             detail = "observer onReceive type=$type success=$isSuccess data=null",
                         )
                     }
@@ -524,7 +525,7 @@ class AuthViewModel : ViewModel() {
                         viewModelScope.launch {
                             failRequest(
                                 generation,
-                                error.takeIf { it.isNotBlank() } ?: "登录服务返回异常",
+                                error.takeIf { it.isNotBlank() } ?: text(R.string.login_service_error),
                                 detail = "observer OnException type=0 keys=$keys",
                             )
                         }
@@ -548,7 +549,7 @@ class AuthViewModel : ViewModel() {
                                 if (ret != 0 || picBuf == null) {
                                     failRequest(
                                         generation,
-                                        "二维码获取失败 ($ret)${errMsg?.let { ": $it" } ?: ""}",
+                                        text(R.string.login_qr_fetch_failed, ret) + (errMsg?.let { "：$it" } ?: ""),
                                         detail = "OnFetchCodeSig ret=$ret picBuf=${picBuf?.size} errMsg=$errMsg",
                                     )
                                     return@withContext
@@ -556,7 +557,7 @@ class AuthViewModel : ViewModel() {
                                 if (bitmap == null) {
                                     failRequest(
                                         generation,
-                                        "二维码图片解码失败",
+                                        text(R.string.login_qr_decode_failed),
                                         detail = "picBuf.size=${picBuf.size}",
                                     )
                                     return@withContext
@@ -567,13 +568,13 @@ class AuthViewModel : ViewModel() {
                                 queryTimeSec = queryTime.coerceAtLeast(1L)
                                 remainingSec = expireTimeSec
                                 _qrRemainingSec.value = expireTimeSec
-                                setState(LoginUiState.QrReady, "请扫码 (${expireTimeSec}s)", busy = false)
+                                setState(LoginUiState.QrReady, text(R.string.login_qr_scan_status, expireTimeSec), busy = false)
                                 appendLog("二维码 ${bitmap.width}x${bitmap.height} expire=$expireTime query=$queryTime")
                                 val service = wtService
                                 if (service != null) startPolling(service, generation)
                                 else failRequest(
                                     generation,
-                                    "登录服务已断开",
+                                    text(R.string.login_service_disconnected),
                                     detail = "wtService null after QR ready",
                                 )
                             }
@@ -592,7 +593,7 @@ class AuthViewModel : ViewModel() {
                                 0 -> {
                                     val cleanAccount = account.orEmpty()
                                     if (cleanAccount.isBlank()) {
-                                        failRequest(generation, "登录服务未返回账号")
+                                        failRequest(generation, text(R.string.login_account_missing))
                                         return@launch
                                     }
                                     appendLog("扫码确认 account=$cleanAccount")
@@ -610,7 +611,7 @@ class AuthViewModel : ViewModel() {
                                     _scannedAccount.value = account?.takeIf { it.isNotBlank() }
                                     setState(
                                         LoginUiState.WaitingPhoneConfirm,
-                                        "已扫码，等待手机确认",
+                                        text(R.string.login_phone_confirmed),
                                         busy = false,
                                     )
                                 }
@@ -651,14 +652,14 @@ class AuthViewModel : ViewModel() {
                                 }
                                 scheduleTicketRetry(
                                     generation,
-                                    "换票失败 ($ret)$detail",
+                                    text(R.string.login_ticket_failed_status, ret, detail),
                                 )
                                 return@launch
                             }
                             ticketRetryJob?.cancel()
                             appendLog("换票成功 uin=$cleanAccount")
                             QmceApplication.beginLoginTransition()
-                            setState(LoginUiState.Binding, "正在绑定会话…", busy = true)
+                            setState(LoginUiState.Binding, text(R.string.login_binding_session), busy = true)
                             val account = SimpleAccount().apply {
                                 uin = cleanAccount
                                 loginProcess = BuildConfig.APPLICATION_ID
@@ -682,9 +683,9 @@ class AuthViewModel : ViewModel() {
                                 val reason = if (bindResult == "kernel-not-ready" ||
                                     bindResult == "ok"
                                 ) {
-                                    "会话未就绪，请重试"
+                                    text(R.string.login_session_not_ready)
                                 } else {
-                                    "会话绑定失败"
+                                    text(R.string.login_session_bind_failed)
                                 }
                                 failRequest(
                                     generation,
@@ -698,7 +699,7 @@ class AuthViewModel : ViewModel() {
                             pendingLoginResult = cleanAccount to account
                             if (agreementsAccepted) {
                                 invalidateRequest(clearQr = true)
-                                _statusText.value = "登录成功 $cleanAccount"
+                                _statusText.value = text(R.string.login_success, cleanAccount)
                                 QmceLog.important(TAG, "auth: login success uin=$cleanAccount")
                                 _isBusy.value = false
                                 _loginResult.emit(cleanAccount to account)
@@ -706,7 +707,7 @@ class AuthViewModel : ViewModel() {
                             } else {
                                 setState(
                                     LoginUiState.AwaitingAgreement,
-                                    "确认登录 $cleanAccount",
+                                    text(R.string.login_confirm_account, cleanAccount),
                                     busy = false,
                                 )
                             }
@@ -741,6 +742,9 @@ class AuthViewModel : ViewModel() {
                 .onFailure { appendLog("清理失败登录会话失败: ${it.message}") }
         }
     }
+
+    private fun text(id: Int, vararg args: Any): String =
+        BaseApplication.getContext().getString(id, *args)
 
     override fun onCleared() {
         reset()
