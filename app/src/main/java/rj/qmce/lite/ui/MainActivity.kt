@@ -94,7 +94,6 @@ import rj.qmce.lite.ui.screens.AccountManagementScreen
 import rj.qmce.lite.ui.screens.AppearanceSettingsScreen
 import rj.qmce.lite.ui.screens.BackgroundSettingsScreen
 import rj.qmce.lite.ui.screens.ChatDetailScreen
-import rj.qmce.lite.ui.screens.ChatComposerMenuScreen
 import rj.qmce.lite.ui.screens.ChatInputScreen
 import rj.qmce.lite.ui.screens.EmotionPickerScreen
 import rj.qmce.lite.ui.screens.ChatMembersScreen
@@ -758,7 +757,7 @@ private fun WearApp() {
                                         }
                                     },
                                     onOpenComposerMenu = {
-                                        navController.navigate("chatComposerMenu") {
+                                        navController.navigate("chatInput") {
                                             launchSingleTop = true
                                         }
                                     },
@@ -814,40 +813,11 @@ private fun WearApp() {
                             },
                         )
                     }
-                    composable("chatComposerMenu") {
-                        ChatComposerMenuScreen(
-                            onOpenText = {
-                                navController.navigate("chatInput") {
-                                    launchSingleTop = true
-                                }
-                            },
-                            onOpenVoice = {
-                                navController.navigate("voiceRecord") {
-                                    launchSingleTop = true
-                                }
-                            },
-                            onOpenMedia = {
-                                navController.navigate("chatInputMedia") {
-                                    launchSingleTop = true
-                                }
-                            },
-                            onBack = { navController.popBackStack() },
-                        )
-                    }
                     composable("chatInput") {
                         ChatInputRoute(
                             chatDetailVm = chatDetailVm,
                             context = context,
                             openToolsOnLaunch = false,
-                            navController = navController,
-                            onReportingPageChanged = { nestedOfficialPageId = it },
-                        )
-                    }
-                    composable("chatInputMedia") {
-                        ChatInputRoute(
-                            chatDetailVm = chatDetailVm,
-                            context = context,
-                            openToolsOnLaunch = true,
                             navController = navController,
                             onReportingPageChanged = { nestedOfficialPageId = it },
                         )

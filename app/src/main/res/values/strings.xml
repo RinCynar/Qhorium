@@ -554,6 +554,10 @@
     <string name="chat_input_menu_face_desc">插入常用表情</string>
     <string name="chat_input_menu_image">图片</string>
     <string name="chat_input_menu_image_desc">从本地图片库选择</string>
+    <string name="chat_input_menu_media">媒体</string>
+    <string name="chat_input_menu_media_desc">选择图片或视频</string>
+    <string name="chat_input_menu_capture">拍摄</string>
+    <string name="chat_input_menu_capture_desc">拍摄照片或视频</string>
     <string name="chat_input_menu_photo">拍照</string>
     <string name="chat_input_menu_photo_desc">拍摄后插入到消息中</string>
     <string name="chat_input_menu_video">视频</string>

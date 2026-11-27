@@ -2,6 +2,8 @@ package rj.qmce.lite.ui.screens
 
 import android.Manifest
 import android.content.pm.PackageManager
+import android.content.Intent
+import android.provider.MediaStore
 import android.net.Uri
 import android.os.Build
 import androidx.activity.compose.BackHandler
@@ -24,7 +26,6 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.Send
-import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.AlternateEmail
 import androidx.compose.material.icons.filled.AutoAwesome
 import androidx.compose.material.icons.filled.EmojiEmotions
@@ -32,6 +33,7 @@ import androidx.compose.material.icons.filled.Image
 import androidx.compose.material.icons.filled.Mic
 import androidx.compose.material.icons.filled.PhotoCamera
 import androidx.compose.material.icons.filled.VideoLibrary
+import androidx.compose.material.icons.filled.AttachFile
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
@@ -163,7 +165,6 @@ fun ChatInputScreen(
     var pendingCameraAction by remember { mutableStateOf<CameraAction?>(null) }
     var pendingPhotoUri by remember { mutableStateOf<Uri?>(null) }
     var pendingVideoUri by remember { mutableStateOf<Uri?>(null) }
-    var showVideoPicker by remember { mutableStateOf(false) }
     var showToolPanel by remember { mutableStateOf(openToolsOnLaunch) }
     var showEmojiPicker by remember { mutableStateOf(false) }
     var showAtPicker by remember { mutableStateOf(false) }
@@ -287,15 +288,13 @@ fun ChatInputScreen(
         }
     }
 
-    val videoPermissionLauncher = rememberLauncherForActivityResult(
-        contract = ActivityResultContracts.RequestMultiplePermissions(),
-    ) {
-        if (hasVideoGalleryAccess(context)) {
-            showVideoPicker = true
-            pickerNotice = null
-        } else {
-            pickerNotice = context.getString(R.string.chat_input_notice_no_video_perm)
-        }
+    val mediaPickerLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.OpenMultipleDocuments(),
+    ) { uris ->
+        val (videos, images) = uris.partition { context.contentResolver.getType(it)?.startsWith("video/") == true }
+        addImageUris(images)
+        videos.forEach(onSendVideo)
+        pickerNotice = null
     }
 
     val takePhotoLauncher = rememberLauncherForActivityResult(
@@ -380,18 +379,6 @@ fun ChatInputScreen(
         return
     }
 
-    if (showVideoPicker) {
-        LocalVideoPickerScreen(
-            onDismiss = { showVideoPicker = false },
-            onConfirm = { uri ->
-                showVideoPicker = false
-                showToolPanel = false
-                onSendVideo(uri)
-            },
-        )
-        return
-    }
-
     if (showEmojiPicker) {
         EmotionPickerScreen(
             context = context,
@@ -406,24 +393,11 @@ fun ChatInputScreen(
 
     if (showToolPanel) {
         ChatInputToolsScreen(
-            isGroupChat = chatType == 2 && peerUin.toLongOrNull() != null,
             onBack = { showToolPanel = false },
             onSelectImage = {
                 showToolPanel = false
-                if (hasGalleryAccess(context)) {
-                    showImagePicker = true
-                    pickerNotice = null
-                } else {
-                    galleryPermissionLauncher.launch(galleryReadPermissions())
-                }
-            },
-            onSelectVideo = {
-                if (hasVideoGalleryAccess(context)) {
-                    showVideoPicker = true
-                    pickerNotice = null
-                } else {
-                    videoPermissionLauncher.launch(videoReadPermissions())
-                }
+                pickerNotice = null
+                mediaPickerLauncher.launch(arrayOf("image/*", "video/*"))
             },
             onCapturePhoto = {
                 showToolPanel = false
@@ -433,19 +407,9 @@ fun ChatInputScreen(
                 showToolPanel = false
                 launchCamera(CameraAction.Video)
             },
-            onSelectMember = {
-                val uin = peerUin.toLongOrNull() ?: return@ChatInputToolsScreen
-                showToolPanel = false
-                vm.loadGroupMembers(uin)
-                showAtPicker = true
-            },
             onSelectEmoji = {
                 showToolPanel = false
                 showEmojiPicker = true
-            },
-            onRecordVoice = {
-                showToolPanel = false
-                onOpenVoiceRecorder()
             },
         )
         return
@@ -701,24 +665,22 @@ fun ChatInputScreen(
                     },
                 )
             }
-            item(key = "more") {
-                Button(
-                    onClick = { showToolPanel = true },
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .transformedHeight(this, transformationSpec)
-                        .padding(horizontal = 10.dp),
-                    transformation = SurfaceTransformation(transformationSpec),
-                    colors = ButtonDefaults.filledTonalButtonColors(),
-                    contentPadding = ButtonDefaults.ButtonWithLargeIconContentPadding,
-                    icon = {
-                        Icon(
-                            imageVector = Icons.Default.Add,
-                            contentDescription = null,
-                            modifier = Modifier.size(ButtonDefaults.LargeIconSize),
-                        )
-                    },
-                ) { Text(stringResource(R.string.chat_input_more)) }
+            item(key = "persistent-actions") {
+                Row(Modifier.fillMaxWidth().transformedHeight(this, transformationSpec), horizontalArrangement = Arrangement.SpaceEvenly) {
+                    if (chatType == 2 && peerUin.toLongOrNull() != null) {
+                        CompactButton(onClick = {
+                            val uin = peerUin.toLongOrNull() ?: return@CompactButton
+                            vm.loadGroupMembers(uin)
+                            showAtPicker = true
+                        }) { Icon(Icons.Default.AlternateEmail, contentDescription = stringResource(R.string.chat_input_menu_at)) }
+                    }
+                    CompactButton(onClick = onOpenVoiceRecorder) {
+                        Icon(Icons.Default.Mic, contentDescription = stringResource(R.string.chat_input_menu_voice))
+                    }
+                    CompactButton(onClick = { showToolPanel = true }) {
+                        Icon(Icons.Default.AttachFile, contentDescription = stringResource(R.string.chat_input_more))
+                    }
+                }
             }
         }
     }
@@ -726,17 +688,16 @@ fun ChatInputScreen(
 
 @Composable
 private fun ChatInputToolsScreen(
-    isGroupChat: Boolean,
     onBack: () -> Unit,
     onSelectImage: () -> Unit,
-    onSelectVideo: () -> Unit,
     onCapturePhoto: () -> Unit,
     onCaptureVideo: () -> Unit,
-    onSelectMember: () -> Unit,
     onSelectEmoji: () -> Unit,
-    onRecordVoice: () -> Unit,
 ) {
-    var showVideoActions by remember { mutableStateOf(false) }
+    val context = LocalContext.current
+    val canCapturePhoto = remember(context) { canHandleCapture(context, MediaStore.ACTION_IMAGE_CAPTURE) }
+    val canCaptureVideo = remember(context) { canHandleCapture(context, MediaStore.ACTION_VIDEO_CAPTURE) }
+    var showCaptureActions by remember { mutableStateOf(false) }
     val listState = rememberTransformingLazyColumnState()
     val transformationSpec = rememberTransformationSpec()
     BackHandler(onBack = onBack)
@@ -797,99 +758,32 @@ private fun ChatInputToolsScreen(
                     )
                 }
             }
-            item(key = "photo") {
-                val params = mapOf("rich_media_type" to 2)
-                OfficialReportTargetBox(
-                    key = "aio-rich-media:photo",
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .transformedHeight(this, transformationSpec),
-                    elementId = OfficialReportBridge.ElementIds.RICH_MEDIA_ENTRIES,
-                    params = params,
-                ) { reportTarget ->
-                    ChatInputToolButton(
-                        icon = Icons.Default.PhotoCamera,
-                        label = stringResource(R.string.chat_input_menu_photo),
-                        description = stringResource(R.string.chat_input_menu_photo_desc),
-                        onClick = {
-                            OfficialReportBridge.reportElementClick(
-                                target = reportTarget,
-                                elementId = OfficialReportBridge.ElementIds.RICH_MEDIA_ENTRIES,
-                                params = params,
-                            )
-                            onCapturePhoto()
-                        },
-                        modifier = Modifier.fillMaxWidth(),
-                        transformation = SurfaceTransformation(transformationSpec),
-                    )
-                }
-            }
-            item(key = "video") {
+            item(key = "media") {
                 ChatInputToolButton(
-                    icon = Icons.Default.VideoLibrary,
-                    label = stringResource(R.string.chat_input_menu_video),
-                    description = stringResource(R.string.chat_input_menu_video_desc),
-                    onClick = { showVideoActions = !showVideoActions },
+                    icon = Icons.Default.Image,
+                    label = stringResource(R.string.chat_input_menu_media),
+                    description = stringResource(R.string.chat_input_menu_media_desc),
+                    onClick = onSelectImage,
                     modifier = Modifier.transformedHeight(this, transformationSpec),
                     transformation = SurfaceTransformation(transformationSpec),
                 )
             }
-            if (showVideoActions) {
-                item(key = "video-library") {
-                    ChatInputToolButton(
-                        icon = Icons.Default.VideoLibrary,
-                        label = stringResource(R.string.chat_input_menu_local_video),
-                        description = stringResource(R.string.chat_input_menu_local_video_desc),
-                        onClick = onSelectVideo,
-                        modifier = Modifier.transformedHeight(this, transformationSpec),
-                        transformation = SurfaceTransformation(transformationSpec),
-                    )
-                }
-                item(key = "video-capture") {
+            if (canCapturePhoto || canCaptureVideo) {
+                item(key = "capture") {
                     ChatInputToolButton(
                         icon = Icons.Default.PhotoCamera,
-                        label = stringResource(R.string.chat_input_menu_record_video),
-                        description = stringResource(R.string.chat_input_menu_record_video_desc),
-                        onClick = onCaptureVideo,
+                        label = stringResource(R.string.chat_input_menu_capture),
+                        description = stringResource(R.string.chat_input_menu_capture_desc),
+                        onClick = { showCaptureActions = !showCaptureActions },
                         modifier = Modifier.transformedHeight(this, transformationSpec),
                         transformation = SurfaceTransformation(transformationSpec),
                     )
                 }
-            }
-            item(key = "voice") {
-                OfficialReportTargetBox(
-                    key = "aio-input:voice",
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .transformedHeight(this, transformationSpec),
-                    elementId = OfficialReportBridge.ElementIds.HOLD_SPEAK,
-                ) { reportTarget ->
-                    ChatInputToolButton(
-                        icon = Icons.Default.Mic,
-                        label = stringResource(R.string.chat_input_menu_voice),
-                        description = stringResource(R.string.chat_input_menu_voice_desc),
-                        onClick = {
-                            OfficialReportBridge.reportElementClick(
-                                target = reportTarget,
-                                elementId = OfficialReportBridge.ElementIds.HOLD_SPEAK,
-                            )
-                            onRecordVoice()
-                        },
-                        modifier = Modifier.fillMaxWidth(),
-                        transformation = SurfaceTransformation(transformationSpec),
-                    )
+                if (showCaptureActions && canCapturePhoto) item(key = "capture-photo") {
+                    ChatInputToolButton(Icons.Default.PhotoCamera, stringResource(R.string.chat_input_menu_photo), stringResource(R.string.chat_input_menu_photo_desc), onCapturePhoto, Modifier.transformedHeight(this, transformationSpec), SurfaceTransformation(transformationSpec))
                 }
-            }
-            if (isGroupChat) {
-                item(key = "mention") {
-                    ChatInputToolButton(
-                        icon = Icons.Default.AlternateEmail,
-                        label = stringResource(R.string.chat_input_menu_at),
-                        description = stringResource(R.string.chat_input_menu_at_desc),
-                        onClick = onSelectMember,
-                        modifier = Modifier.transformedHeight(this, transformationSpec),
-                        transformation = SurfaceTransformation(transformationSpec),
-                    )
+                if (showCaptureActions && canCaptureVideo) item(key = "capture-video") {
+                    ChatInputToolButton(Icons.Default.VideoLibrary, stringResource(R.string.chat_input_menu_record_video), stringResource(R.string.chat_input_menu_record_video_desc), onCaptureVideo, Modifier.transformedHeight(this, transformationSpec), SurfaceTransformation(transformationSpec))
                 }
             }
         }
@@ -1059,6 +953,9 @@ private fun ChatInputToolButton(
 }
 
 private enum class CameraAction { Photo, Video }
+
+private fun canHandleCapture(context: android.content.Context, action: String): Boolean =
+    context.packageManager.resolveActivity(Intent(action), PackageManager.MATCH_DEFAULT_ONLY) != null
 
 private fun createCaptureUri(
     context: android.content.Context,
