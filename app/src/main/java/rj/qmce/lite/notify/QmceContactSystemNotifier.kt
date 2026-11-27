@@ -10,6 +10,7 @@ import android.util.Log
 import androidx.core.app.NotificationCompat
 import androidx.core.app.NotificationManagerCompat
 import androidx.core.content.ContextCompat
+import rj.qmce.lite.R
 import rj.qmce.lite.data.notify.SharedNotifyRepositories
 import rj.qmce.lite.data.notify.UiFriendRequest
 import rj.qmce.lite.data.notify.UiGroupNotice
@@ -108,10 +109,10 @@ object QmceContactSystemNotifier {
             intent,
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
         )
-        val text = item.message.ifBlank { "请求添加你为好友" }
+        val text = item.message.ifBlank { context.getString(R.string.notification_friend_request_fallback) }
         val n = NotificationCompat.Builder(context, QmceNotificationChannels.CONTACT)
             .setSmallIcon(android.R.drawable.stat_notify_chat)
-            .setContentTitle(item.nick.ifBlank { "新朋友" })
+            .setContentTitle(item.nick.ifBlank { context.getString(R.string.notification_new_friend) })
             .setContentText(text)
             .setContentIntent(pi)
             .setAutoCancel(true)
@@ -141,8 +142,8 @@ object QmceContactSystemNotifier {
         )
         val n = NotificationCompat.Builder(context, QmceNotificationChannels.CONTACT)
             .setSmallIcon(android.R.drawable.stat_notify_chat)
-            .setContentTitle(item.title.ifBlank { "群通知" })
-            .setContentText(item.subtitle.ifBlank { "有待处理的群通知" })
+            .setContentTitle(item.title.ifBlank { context.getString(R.string.notification_group_notice) })
+            .setContentText(item.subtitle.ifBlank { context.getString(R.string.notification_group_pending) })
             .setContentIntent(pi)
             .setAutoCancel(true)
             .setCategory(NotificationCompat.CATEGORY_SOCIAL)

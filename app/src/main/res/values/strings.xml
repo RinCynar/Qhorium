@@ -1,4 +1,12 @@
 <resources>
+    <string name="notification_friend_request_fallback">请求添加你为好友</string>
+    <string name="notification_new_friend">新朋友</string>
+    <string name="notification_group_notice">群通知</string>
+    <string name="notification_group_pending">有待处理的群通知</string>
+    <string name="notification_new_message">新消息</string>
+    <string name="notification_self">我</string>
+    <string name="notification_group_member">群成员</string>
+    <string name="notification_conversation">会话</string>
     <string name="notification_group_messages">消息通知</string>
     <string name="notification_channel_private">私聊消息</string>
     <string name="notification_channel_group">群消息</string>

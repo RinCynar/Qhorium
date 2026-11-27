@@ -17,6 +17,7 @@ import com.tencent.qqnt.kernel.nativeinterface.NotificationCommonInfo
 import com.tencent.qqnt.kernel.nativeinterface.RecentContactExtra
 import com.tencent.qqnt.kernel.nativeinterface.RecentContactInfo
 import com.tencent.qqnt.kernel.nativeinterface.RecentContactListChangedInfo
+import rj.qmce.lite.R
 import rj.qmce.lite.kernel.KernelBridge
 import rj.qmce.lite.kernel.SdkCompat
 import rj.qmce.lite.viewmodel.SettingsViewModel
@@ -232,7 +233,7 @@ object QmceMessageNotifier {
         }
 
         val title = QmceRecentContactText.displayName(contact)
-        val text = QmceRecentContactText.abstractText(contact).ifBlank { "新消息" }
+        val text = QmceRecentContactText.abstractText(contact).ifBlank { context.getString(R.string.notification_new_message) }
         val id = notifyId(peer, chatType)
         val tag = notifyTag(chatType, peer)
         postNow(

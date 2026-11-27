@@ -17,6 +17,7 @@ import androidx.core.graphics.drawable.IconCompat
 import com.tencent.qqnt.kernel.nativeinterface.RecentContactInfo
 import rj.qmce.lite.BuildConfig
 import rj.qmce.lite.QmceApplication
+import rj.qmce.lite.R
 import rj.qmce.lite.ui.MainActivity
 import java.io.File
 import java.net.HttpURLConnection
@@ -84,8 +85,8 @@ internal object QmceMessageNotificationBuilder {
         } else {
             visuals.senderIcon ?: visuals.conversationIcon
         }
-        val self = selfPerson()
-        val sender = senderPerson(contact, title, chatType, senderIcon)
+        val self = selfPerson(context)
+        val sender = senderPerson(context, contact, title, chatType, senderIcon)
         val msgTimeMs = contact.msgTime.takeIf { it > 0L }?.let { t ->
             if (t < 10_000_000_000L) t * 1000L else t
         } ?: System.currentTimeMillis()
@@ -224,17 +225,18 @@ internal object QmceMessageNotificationBuilder {
         conn.inputStream.use { BitmapFactory.decodeStream(it) }
     }.getOrNull()
 
-    private fun selfPerson(): Person {
+    private fun selfPerson(context: Context): Person {
         val uin = runCatching {
             QmceApplication.ensureRuntime()?.currentUin
         }.getOrNull()?.takeIf { it.isNotBlank() } ?: "self"
         return Person.Builder()
             .setKey("self:$uin")
-            .setName("我")
+            .setName(context.getString(R.string.notification_self))
             .build()
     }
 
     private fun senderPerson(
+        context: Context,
         contact: RecentContactInfo,
         conversationTitle: String,
         chatType: Int,
@@ -244,7 +246,7 @@ internal object QmceMessageNotificationBuilder {
             contact.sendRemarkName?.takeIf { it.isNotBlank() }
                 ?: contact.sendMemberName?.takeIf { it.isNotBlank() }
                 ?: contact.sendNickName?.takeIf { it.isNotBlank() }
-                ?: "群成员"
+                ?: context.getString(R.string.notification_group_member)
         } else {
             conversationTitle
         }
@@ -272,8 +274,8 @@ internal object QmceMessageNotificationBuilder {
     ) {
         runCatching {
             val shortcut = ShortcutInfoCompat.Builder(context, id)
-                .setShortLabel(label.take(20).ifBlank { "会话" })
-                .setLongLabel(label.ifBlank { "会话" })
+                .setShortLabel(label.take(20).ifBlank { context.getString(R.string.notification_conversation) })
+                .setLongLabel(label.ifBlank { context.getString(R.string.notification_conversation) })
                 .setIntent(intent.setAction(Intent.ACTION_VIEW))
                 .setLongLived(true)
                 .setCategories(setOf("android.shortcut.conversation"))
