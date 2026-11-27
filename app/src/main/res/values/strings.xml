@@ -1,4 +1,13 @@
 <resources>
+    <string name="profile_avatar">%1$s的头像</string>
+    <string name="profile_nickname">昵称：%1$s</string>
+    <string name="profile_message">发消息</string>
+    <string name="profile_copy_qq">复制 QQ 号</string>
+    <string name="profile_qq">QQ号</string>
+    <string name="profile_uid">UID</string>
+    <string name="profile_category">分组</string>
+    <string name="profile_uncategorized">未分组</string>
+    <string name="profile_remark">备注</string>
     <string name="group_info_save">保存</string>
     <string name="group_info_saving">正在保存…</string>
     <string name="group_info_saved">已保存</string>

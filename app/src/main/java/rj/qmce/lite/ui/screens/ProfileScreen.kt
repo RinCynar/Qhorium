@@ -49,6 +49,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import rj.qmce.lite.data.media.MediaStoreSaver
+import rj.qmce.lite.R
 import rj.qmce.lite.viewmodel.ContactsViewModel
 import java.io.File
 
@@ -63,7 +64,12 @@ fun ProfileScreen(
     val saveScope = rememberCoroutineScope()
     val mediaStoreSaver = remember { MediaStoreSaver() }
     var avatarTarget by remember(buddy.uid, buddy.uin) { mutableStateOf<AvatarPreviewTarget?>(null) }
-    var saveLabel by remember { mutableStateOf("保存") }
+    val save = context.getString(R.string.group_info_save)
+    val saving = context.getString(R.string.group_info_saving)
+    val saved = context.getString(R.string.group_info_saved)
+    val saveFailed = context.getString(R.string.group_info_save_failed)
+    val unknown = context.getString(R.string.group_info_unknown)
+    var saveLabel by remember { mutableStateOf(save) }
     val localAvatar = rj.qmce.lite.ui.components.AvatarUtils.resolveLocalAvatarFile(buddy.avatarPath)
     val avatarModel: Any? = localAvatar ?: buddy.avatarUrls.firstOrNull()
     val avatarSource = localAvatar?.absolutePath ?: buddy.avatarUrls.firstOrNull()
@@ -74,18 +80,18 @@ fun ProfileScreen(
             media = target.media,
             onDismiss = {
                 avatarTarget = null
-                saveLabel = "保存"
+                saveLabel = save
             },
             onSave = {
-                if (saveLabel != "正在保存…") {
+                if (saveLabel != saving) {
                     saveScope.launch {
-                        saveLabel = "正在保存…"
+                        saveLabel = saving
                         val result = withContext(Dispatchers.IO) {
                             mediaStoreSaver.saveImage(context, target.source)
                         }
                         saveLabel = result.fold(
-                            onSuccess = { "已保存" },
-                            onFailure = { "保存失败" },
+                            onSuccess = { saved },
+                            onFailure = { saveFailed },
                         )
                     }
                 }
@@ -129,7 +135,7 @@ fun ProfileScreen(
                                                 media = ViewerMedia(
                                                     key = "profile-avatar:${buddy.uid}:${buddy.uin}",
                                                     model = avatarModel,
-                                                    description = "${displayName}的头像",
+                                                    description = context.getString(R.string.profile_avatar, displayName),
                                                 ),
                                                 source = avatarSource,
                                             )
@@ -147,7 +153,7 @@ fun ProfileScreen(
                             if (avatarModel != null) {
                                 AsyncImage(
                                     model = avatarModel,
-                                    contentDescription = "${displayName}的头像",
+                                    contentDescription = context.getString(R.string.profile_avatar, displayName),
                                     modifier = Modifier.fillMaxSize().clip(CircleShape),
                                     contentScale = ContentScale.Crop,
                                 )
@@ -164,7 +170,7 @@ fun ProfileScreen(
                         )
                         if (buddy.nick.isNotBlank() && buddy.nick != displayName) {
                             Text(
-                                "昵称：${buddy.nick}",
+                                context.getString(R.string.profile_nickname, buddy.nick),
                                 style = MaterialTheme.typography.bodySmall,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                                 textAlign = TextAlign.Center,
@@ -184,11 +190,11 @@ fun ProfileScreen(
                     colors = ButtonDefaults.filledVariantButtonColors(),
                     contentPadding = ButtonDefaults.ButtonWithLargeIconContentPadding,
                     icon = { Icon(Icons.AutoMirrored.Filled.Message, contentDescription = null) },
-                ) { Text("发消息") }
+                ) { Text(context.getString(R.string.profile_message)) }
             }
             item(key = "profile-copy:${buddy.uid}") {
                 Button(
-                    onClick = { copyProfileValue(context, "QQ号", buddy.uin.toString()) },
+                    onClick = { copyProfileValue(context, context.getString(R.string.profile_qq), buddy.uin.toString()) },
                     modifier = Modifier
                         .fillMaxWidth()
                         .transformedHeight(this, transformationSpec)
@@ -197,34 +203,34 @@ fun ProfileScreen(
                     colors = ButtonDefaults.filledTonalButtonColors(),
                     contentPadding = ButtonDefaults.ButtonWithLargeIconContentPadding,
                     icon = { Icon(Icons.Default.ContentCopy, contentDescription = null) },
-                ) { Text("复制 QQ 号") }
+                ) { Text(context.getString(R.string.profile_copy_qq)) }
             }
             item(key = "profile-field:QQ号") {
                 ProfileField(
                     transformationSpec = transformationSpec,
-                    label = "QQ号",
-                    value = buddy.uin.takeIf { it > 0L }?.toString() ?: "未知",
+                    label = context.getString(R.string.profile_qq),
+                    value = buddy.uin.takeIf { it > 0L }?.toString() ?: unknown,
                 )
             }
             item(key = "profile-field:UID") {
                 ProfileField(
                     transformationSpec = transformationSpec,
-                    label = "UID",
-                    value = buddy.uid.ifBlank { "未知" },
+                    label = context.getString(R.string.profile_uid),
+                    value = buddy.uid.ifBlank { unknown },
                 )
             }
             item(key = "profile-field:分组") {
                 ProfileField(
                     transformationSpec = transformationSpec,
-                    label = "分组",
-                    value = buddy.categoryName.ifBlank { "未分组" },
+                    label = context.getString(R.string.profile_category),
+                    value = buddy.categoryName.ifBlank { context.getString(R.string.profile_uncategorized) },
                 )
             }
             if (buddy.remark.isNotBlank()) {
                 item(key = "profile-field:备注") {
                     ProfileField(
                         transformationSpec = transformationSpec,
-                        label = "备注",
+                        label = context.getString(R.string.profile_remark),
                         value = buddy.remark,
                     )
                 }
