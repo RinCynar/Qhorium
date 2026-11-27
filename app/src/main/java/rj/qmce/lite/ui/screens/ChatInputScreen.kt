@@ -731,33 +731,6 @@ private fun ChatInputToolsScreen(
                     )
                 }
             }
-            item(key = "image") {
-                val params = mapOf("rich_media_type" to 1)
-                OfficialReportTargetBox(
-                    key = "aio-rich-media:image",
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .transformedHeight(this, transformationSpec),
-                    elementId = OfficialReportBridge.ElementIds.RICH_MEDIA_ENTRIES,
-                    params = params,
-                ) { reportTarget ->
-                    ChatInputToolButton(
-                        icon = Icons.Default.Image,
-                        label = stringResource(R.string.chat_input_menu_image),
-                        description = stringResource(R.string.chat_input_menu_image_desc),
-                        onClick = {
-                            OfficialReportBridge.reportElementClick(
-                                target = reportTarget,
-                                elementId = OfficialReportBridge.ElementIds.RICH_MEDIA_ENTRIES,
-                                params = params,
-                            )
-                            onSelectImage()
-                        },
-                        modifier = Modifier.fillMaxWidth(),
-                        transformation = SurfaceTransformation(transformationSpec),
-                    )
-                }
-            }
             item(key = "media") {
                 ChatInputToolButton(
                     icon = Icons.Default.Image,
