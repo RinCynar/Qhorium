@@ -37,6 +37,7 @@
 
 # ── 应用代码 ──
 #-keep class rj.qmce.lite.** { *; }
+-keep class com.wx.voice.vad.WXVad { *; }
 -keep class rj.qmce.lite.QmceApplication { *; }
 -keep class com.tencent.qqnt.watch.app.WatchApplicationDelegate { *; }
 -keep class com.tencent.qqnt.watch.app.WatchApplicationDelegate$* { *; }
