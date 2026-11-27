@@ -255,9 +255,9 @@ fun GroupManagementScreen(
                         colors = ButtonDefaults.filledTonalButtonColors(),
                         icon = { Icon(Icons.Default.Edit, contentDescription = null) },
                         secondaryLabel = {
-                            Text(if (state.bulletins.isEmpty()) "当前没有群公告" else "编辑最新群公告")
+                            Text(stringResource(if (state.bulletins.isEmpty()) R.string.group_manage_bulletin_empty_subtitle else R.string.group_manage_bulletin_edit_subtitle))
                         },
-                    ) { Text("群公告") }
+                    ) { Text(stringResource(R.string.group_manage_bulletin)) }
                 }
             }
             state.error?.takeIf { state.detail != null }?.let { error ->
@@ -338,7 +338,7 @@ private fun GroupMemberManagementScreen(
                         .padding(vertical = 2.dp),
                     transformation = SurfaceTransformation(transformationSpec),
                 ) {
-                    Icon(Icons.Default.Refresh, contentDescription = "刷新群成员")
+                    Icon(Icons.Default.Refresh, contentDescription = stringResource(R.string.group_manage_members_refresh))
                 }
             }
             item(key = "member-management-header") {
@@ -349,9 +349,9 @@ private fun GroupMemberManagementScreen(
                         .padding(horizontal = 14.dp, vertical = 5.dp),
                     horizontalAlignment = Alignment.CenterHorizontally,
                 ) {
-                    Text("成员管理", style = MaterialTheme.typography.titleSmall)
+                    Text(stringResource(R.string.group_manage_members), style = MaterialTheme.typography.titleSmall)
                     Text(
-                        "移出成员后需要重新加群；管理员不能操作群主或其他管理员。",
+                        stringResource(R.string.group_manage_members_guidance),
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                         textAlign = TextAlign.Center,
@@ -375,7 +375,7 @@ private fun GroupMemberManagementScreen(
                     decorationBox = { inner ->
                         if (query.isBlank()) {
                             Text(
-                                "搜索昵称、群名片、QQ号或 UID",
+                                stringResource(R.string.group_manage_members_search_hint),
                                 style = MaterialTheme.typography.bodySmall,
                                 color = MaterialTheme.colorScheme.outline,
                             )
@@ -396,7 +396,7 @@ private fun GroupMemberManagementScreen(
             } else if (members.isEmpty()) {
                 item(key = "member-management-empty") {
                     Text(
-                        "暂无可管理成员",
+                        stringResource(R.string.group_manage_members_empty),
                         modifier = Modifier
                             .fillMaxWidth()
                             .transformedHeight(this, transformationSpec)
@@ -427,10 +427,10 @@ private fun GroupMemberManagementScreen(
                         secondaryLabel = {
                             Text(
                                 when {
-                                    targetProtected -> "受保护成员"
-                                    member.uid.isBlank() -> "UID 不可用"
-                                    busyUid == member.uid -> "处理中…"
-                                    else -> "点击后确认移出"
+                                    targetProtected -> stringResource(R.string.group_manage_member_protected)
+                                    member.uid.isBlank() -> stringResource(R.string.group_manage_member_uid_unavailable)
+                                    busyUid == member.uid -> stringResource(R.string.group_manage_member_processing)
+                                    else -> stringResource(R.string.group_manage_member_kick_hint)
                                 },
                             )
                         },
@@ -467,9 +467,9 @@ private fun GroupMemberKickConfirmScreen(
     onCancel: () -> Unit,
 ) {
     QmceConfirmScreen(
-        title = "移出 ${member.displayName}？",
-        detail = "成员将离开本群；此操作由服务端执行，失败不会从本地列表移除。",
-        confirmLabel = if (busy) "处理中…" else "确认移出",
+        title = stringResource(R.string.group_manage_member_kick_title, member.displayName),
+        detail = stringResource(R.string.group_manage_member_kick_detail),
+        confirmLabel = stringResource(if (busy) R.string.group_manage_member_processing else R.string.group_manage_member_kick_confirm),
         destructive = true,
         confirmEnabled = !busy,
         backEnabled = !busy,
@@ -511,7 +511,7 @@ private fun GroupBulletinEditorScreen(
                         .padding(vertical = 2.dp),
                     transformation = SurfaceTransformation(transformationSpec),
                 ) {
-                    Icon(Icons.Default.Refresh, contentDescription = "刷新群公告")
+                    Icon(Icons.Default.Refresh, contentDescription = stringResource(R.string.group_manage_bulletin_refresh))
                 }
             }
             item(key = "bulletin-editor-title") {
@@ -522,9 +522,9 @@ private fun GroupBulletinEditorScreen(
                         .padding(horizontal = 14.dp, vertical = 6.dp),
                     horizontalAlignment = Alignment.CenterHorizontally,
                 ) {
-                    Text("编辑群公告", style = MaterialTheme.typography.titleSmall)
+                    Text(stringResource(R.string.group_manage_bulletin_edit_title), style = MaterialTheme.typography.titleSmall)
                     Text(
-                        "只有群主或管理员可以发布；失败时不会清空草稿。",
+                        stringResource(R.string.group_manage_bulletin_edit_guidance),
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                         textAlign = TextAlign.Center,
@@ -556,7 +556,7 @@ private fun GroupBulletinEditorScreen(
                     decorationBox = { inner ->
                         if (draft.isBlank()) {
                             Text(
-                                "输入群公告内容…",
+                                stringResource(R.string.group_manage_bulletin_input_hint),
                                 style = MaterialTheme.typography.bodySmall,
                                 color = MaterialTheme.colorScheme.outline,
                             )
@@ -575,8 +575,8 @@ private fun GroupBulletinEditorScreen(
                         .transformedHeight(this, transformationSpec)
                         .padding(horizontal = 8.dp, vertical = 2.dp),
                     transformation = SurfaceTransformation(transformationSpec),
-                    label = { Text("置顶公告") },
-                    secondaryLabel = { Text(if (pinned) "发布后置顶" else "发布后不置顶") },
+                    label = { Text(stringResource(R.string.group_manage_bulletin_pin)) },
+                    secondaryLabel = { Text(stringResource(if (pinned) R.string.group_manage_bulletin_pin_after else R.string.group_manage_bulletin_no_pin_after)) },
                 )
             }
             item(key = "bulletin-editor-save") {
@@ -590,7 +590,7 @@ private fun GroupBulletinEditorScreen(
                     transformation = SurfaceTransformation(transformationSpec),
                     colors = ButtonDefaults.filledTonalButtonColors(),
                     icon = { Icon(Icons.Default.Edit, contentDescription = null) },
-                ) { Text(if (state.bulletinSaving) "提交中…" else "发布群公告") }
+                ) { Text(stringResource(if (state.bulletinSaving) R.string.group_manage_bulletin_submitting else R.string.group_manage_bulletin_publish)) }
             }
             state.bulletinMessage?.let { message ->
                 item(key = "bulletin-editor-message") {
@@ -630,7 +630,7 @@ private fun GroupBulletinEditorScreen(
             } else if (state.bulletins.isNotEmpty()) {
                 item(key = "bulletin-editor-existing-title") {
                     Text(
-                        "当前公告",
+                        stringResource(R.string.group_manage_bulletin_current),
                         modifier = Modifier
                             .transformedHeight(this, transformationSpec)
                             .padding(horizontal = 14.dp, vertical = 6.dp),
@@ -653,7 +653,7 @@ private fun GroupBulletinEditorScreen(
                             .padding(horizontal = 10.dp, vertical = 8.dp),
                     ) {
                         Text(
-                            if (bulletin.pinned) "置顶公告" else "群公告",
+                            stringResource(if (bulletin.pinned) R.string.group_manage_bulletin_pin else R.string.group_manage_bulletin),
                             color = MaterialTheme.colorScheme.primary,
                             style = MaterialTheme.typography.labelMedium,
                         )
@@ -663,7 +663,7 @@ private fun GroupBulletinEditorScreen(
             } else {
                 item(key = "bulletin-editor-empty") {
                     Text(
-                        "当前没有群公告",
+                        stringResource(R.string.group_manage_bulletin_empty_subtitle),
                         modifier = Modifier
                             .fillMaxWidth()
                             .transformedHeight(this, transformationSpec)
@@ -685,9 +685,9 @@ private fun GroupManagementConfirmScreen(
     onCancel: () -> Unit,
 ) {
     QmceConfirmScreen(
-        title = if (enabled) "开启全员禁言？" else "关闭全员禁言？",
-        detail = if (enabled) "群成员将暂时不能发言。" else "群成员将恢复发言。",
-        confirmLabel = if (busy) "处理中…" else "确认",
+        title = stringResource(if (enabled) R.string.group_manage_mute_enable_title else R.string.group_manage_mute_disable_title),
+        detail = stringResource(if (enabled) R.string.group_manage_mute_enable_detail else R.string.group_manage_mute_disable_detail),
+        confirmLabel = stringResource(if (busy) R.string.group_manage_member_processing else R.string.group_manage_confirm),
         confirmEnabled = !busy,
         backEnabled = !busy,
         onConfirm = onConfirm,
