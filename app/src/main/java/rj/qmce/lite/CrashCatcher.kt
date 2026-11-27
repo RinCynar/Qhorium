@@ -111,7 +111,7 @@ object CrashCatcher {
     private fun createReportId(): String {
         val date = SimpleDateFormat("yyyyMMdd-HHmmss", Locale.US).format(Date())
         val suffix = UUID.randomUUID().toString().replace("-", "").take(8).uppercase(Locale.US)
-        return "QMCE-$date-$suffix"
+        return "Qhr-$date-$suffix"
     }
 
     private fun processTag(context: Context): String {
