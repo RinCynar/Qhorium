@@ -16,6 +16,8 @@ import com.tencent.qqnt.kernel.nativeinterface.GroupListUpdateType
 import com.tencent.qqnt.kernel.nativeinterface.GroupMemberInfoListId
 import com.tencent.qqnt.kernel.nativeinterface.GroupMemberLevelInfo
 import com.tencent.qqnt.kernel.nativeinterface.GroupMemberListChangeInfo
+import com.tencent.qphone.base.util.BaseApplication
+import rj.qmce.lite.R
 import com.tencent.qqnt.kernel.nativeinterface.GroupMsgMaskInfo
 import com.tencent.qqnt.kernel.nativeinterface.GroupNotifyMsg
 import com.tencent.qqnt.kernel.nativeinterface.GroupNotifyMsgStatus
@@ -132,7 +134,7 @@ class GroupNotifyRepository(
     fun operate(notice: UiGroupNotice, accept: Boolean, callback: (Boolean, String?) -> Unit) {
         val service = groupService ?: KernelBridge.getGroupService()
         if (service == null) {
-            callback(false, "群服务不可用")
+            callback(false, BaseApplication.getContext().getString(R.string.notify_group_unavailable))
             return
         }
         val raw = notice.raw
@@ -330,11 +332,14 @@ class GroupNotifyRepository(
         }
     }
 
-    private fun statusLabel(status: GroupNotifyMsgStatus): String = when (status) {
-        GroupNotifyMsgStatus.KAGREED -> "已同意"
-        GroupNotifyMsgStatus.KREFUSED -> "已拒绝"
-        GroupNotifyMsgStatus.KIGNORED -> "已忽略"
-        GroupNotifyMsgStatus.KHANDLED -> "已处理"
-        GroupNotifyMsgStatus.KUNHANDLE, GroupNotifyMsgStatus.KINIT -> "待处理"
-    }
+    private fun statusLabel(status: GroupNotifyMsgStatus): String = BaseApplication.getContext().getString(
+        when (status) {
+            GroupNotifyMsgStatus.KAGREED -> R.string.notify_action_accepted
+            GroupNotifyMsgStatus.KREFUSED -> R.string.notify_action_rejected
+            GroupNotifyMsgStatus.KIGNORED,
+            GroupNotifyMsgStatus.KHANDLED,
+            -> R.string.notify_status_handled
+            GroupNotifyMsgStatus.KUNHANDLE, GroupNotifyMsgStatus.KINIT -> R.string.notify_status_pending
+        },
+    )
 }

@@ -7,6 +7,8 @@ import com.tencent.qqnt.kernel.nativeinterface.FileTransNotifyInfo
 import com.tencent.qqnt.kernel.nativeinterface.MsgElement
 import com.tencent.qqnt.kernel.nativeinterface.RichMediaElementGetReq
 import com.tencent.qqnt.kernel.nativeinterface.RichMediaFilePathInfo
+import com.tencent.qphone.base.util.BaseApplication
+import rj.qmce.lite.R
 import rj.qmce.lite.kernel.KernelBridge
 import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.Executors
@@ -54,7 +56,7 @@ object RichMediaRepository {
 
     fun isPending(key: RichMediaKey): Boolean = requestState(key) is RichMediaRequestState.Loading
 
-    fun fileDownloadUnavailableReason(): String = "不支持文件下载"
+    fun fileDownloadUnavailableReason(): String = text(R.string.file_download_unsupported)
 
     fun requestImageThumbnail(
         messageId: Long,
@@ -68,7 +70,7 @@ object RichMediaRepository {
 
         val service = activeMessageService ?: KernelBridge.getMsgService()
         if (service == null) {
-            finishRequest(key, RichMediaRequestState.Failed("消息服务不可用"))
+            finishRequest(key, RichMediaRequestState.Failed(text(R.string.rich_media_service_unavailable)))
             return false
         }
 
@@ -88,7 +90,7 @@ object RichMediaRepository {
             Log.d(TAG, "richMedia: request image thumbnail msg=$messageId, element=$elementId")
             true
         }.getOrElse {
-            finishRequest(key, RichMediaRequestState.Failed("图片请求失败"))
+            finishRequest(key, RichMediaRequestState.Failed(text(R.string.rich_media_image_request_failed)))
             Log.w(TAG, "richMedia: request image thumbnail failed", it)
             false
         }
@@ -106,7 +108,7 @@ object RichMediaRepository {
 
         val service = activeMessageService ?: KernelBridge.getMsgService()
         if (service == null) {
-            finishRequest(key, RichMediaRequestState.Failed("消息服务不可用"))
+            finishRequest(key, RichMediaRequestState.Failed(text(R.string.rich_media_service_unavailable)))
             return false
         }
 
@@ -125,7 +127,7 @@ object RichMediaRepository {
             Log.d(TAG, "richMedia: request ptt audio msg=$messageId, element=$elementId")
             true
         }.getOrElse {
-            finishRequest(key, RichMediaRequestState.Failed("语音请求失败"))
+            finishRequest(key, RichMediaRequestState.Failed(text(R.string.rich_media_audio_request_failed)))
             Log.w(TAG, "richMedia: request ptt audio failed", it)
             false
         }
@@ -144,7 +146,7 @@ object RichMediaRepository {
 
         val service = activeMessageService ?: KernelBridge.getMsgService()
         if (service == null) {
-            finishRequest(key, RichMediaRequestState.Failed("消息服务不可用"))
+            finishRequest(key, RichMediaRequestState.Failed(text(R.string.rich_media_service_unavailable)))
             return false
         }
 
@@ -164,7 +166,7 @@ object RichMediaRepository {
             Log.d(TAG, "richMedia: request video msg=$messageId, element=$elementId")
             true
         }.getOrElse {
-            finishRequest(key, RichMediaRequestState.Failed("视频请求失败"))
+            finishRequest(key, RichMediaRequestState.Failed(text(R.string.rich_media_video_request_failed)))
             Log.w(TAG, "richMedia: request video failed", it)
             false
         }
@@ -190,7 +192,7 @@ object RichMediaRepository {
         val state = if (notify.fileErrCode == 0L) {
             RichMediaRequestState.Idle
         } else {
-            RichMediaRequestState.Failed("下载失败 (${notify.fileErrCode})")
+            RichMediaRequestState.Failed(text(R.string.rich_media_download_failed))
         }
         finishRequest(key, state)
         Log.d(
@@ -205,7 +207,7 @@ object RichMediaRepository {
         pendingTimeouts[key] = timeoutExecutor.schedule({
             if (pendingRequests.remove(key)) {
                 pendingTimeouts.remove(key)
-                requestStates[key] = RichMediaRequestState.Failed("加载超时")
+                requestStates[key] = RichMediaRequestState.Failed(text(R.string.rich_media_load_timeout))
                 Log.w(
                     TAG,
                     "richMedia: request timed out msg=${key.messageId}, element=${key.elementId}"
@@ -222,6 +224,8 @@ object RichMediaRepository {
         invalidationListener?.invoke()
         return true
     }
+
+    private fun text(resourceId: Int): String = BaseApplication.getContext().getString(resourceId)
 
     private fun finishRequest(key: RichMediaKey, state: RichMediaRequestState) {
         pendingRequests.remove(key)

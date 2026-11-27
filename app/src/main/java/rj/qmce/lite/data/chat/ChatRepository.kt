@@ -3,6 +3,7 @@ package rj.qmce.lite.data.chat
 import android.os.Handler
 import android.os.Looper
 import android.util.Log
+import com.tencent.qphone.base.util.BaseApplication
 import com.tencent.qqnt.kernel.api.IKernelService
 import com.tencent.qqnt.kernel.api.IMsgService
 import com.tencent.qqnt.kernel.api.impl.MsgService
@@ -25,6 +26,7 @@ import com.tencent.qqnt.kernel.nativeinterface.MsgElement
 import com.tencent.qqnt.kernel.nativeinterface.MsgRecord
 import com.tencent.qqnt.kernel.nativeinterface.RichMediaFilePathInfo
 import mqq.app.AppRuntime
+import rj.qmce.lite.R
 import rj.qmce.lite.kernel.KernelBridge
 import rj.qmce.lite.kernel.SdkCompat
 import java.util.concurrent.atomic.AtomicBoolean
@@ -335,20 +337,20 @@ class ChatRepository {
             }
             if (hasLegacyControlCharacter) {
                 Log.w(TAG, "chatRepository: refuse market-face send with token control character")
-                callback(-2, "消息内容仍包含旧版表情标记")
+                callback(-2, BaseApplication.getContext().getString(R.string.chat_status_send_msg_failed_generic))
                 return false
             }
             val officialService = KernelBridge.ensureOfficialMessageBridge()
             if (officialService == null) {
                 Log.w(TAG, "chatRepository: official MsgService unavailable for market face")
-                callback(-1, "官方消息服务不可用")
+                callback(-1, BaseApplication.getContext().getString(R.string.chat_msg_service_unavailable))
                 return false
             }
             val completed = AtomicBoolean(false)
             val timeout = Runnable {
                 if (completed.compareAndSet(false, true)) {
                     Log.w(TAG, "chatRepository: official market-face send callback timeout")
-                    callback(-3, "官方消息服务未返回结果")
+                    callback(-3, BaseApplication.getContext().getString(R.string.chat_status_msg_service_timeout))
                 }
             }
             return runCatching {
@@ -386,7 +388,7 @@ class ChatRepository {
                 if (completed.compareAndSet(false, true)) {
                     mainHandler.removeCallbacks(timeout)
                     Log.w(TAG, "chatRepository: official market-face send failed", it)
-                    callback(-1, it.message ?: "官方消息服务调用失败")
+                    callback(-1, it.message ?: BaseApplication.getContext().getString(R.string.chat_status_send_msg_failed_generic))
                 }
             }.getOrDefault(false)
         }

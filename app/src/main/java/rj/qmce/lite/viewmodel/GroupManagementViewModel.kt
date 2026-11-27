@@ -86,7 +86,7 @@ class GroupManagementViewModel : ViewModel() {
                 allMuted = detail?.shutUpAllTimestamp?.let { it > (System.currentTimeMillis() / 1000).toInt() }
                     ?: _state.value.allMuted,
                 loading = false,
-                error = result.exceptionOrNull()?.message,
+                error = result.exceptionOrNull()?.let { text(R.string.group_management_unavailable) },
             )
 
             GroupMemberRepository.load(groupCode, forceRefresh) { members, error ->
@@ -101,7 +101,7 @@ class GroupManagementViewModel : ViewModel() {
             _state.value = _state.value.copy(
                 bulletins = bulletinResult.getOrElse { _state.value.bulletins },
                 bulletinLoading = false,
-                bulletinError = bulletinResult.exceptionOrNull()?.message,
+                bulletinError = bulletinResult.exceptionOrNull()?.let { text(R.string.group_management_bulletin_unavailable) },
             )
         }
     }
@@ -228,7 +228,7 @@ class GroupManagementViewModel : ViewModel() {
             _state.value = _state.value.copy(
                 bulletins = result.getOrElse { _state.value.bulletins },
                 bulletinLoading = false,
-                bulletinError = result.exceptionOrNull()?.message,
+                bulletinError = result.exceptionOrNull()?.let { text(R.string.group_management_bulletin_unavailable) },
             )
         }
     }

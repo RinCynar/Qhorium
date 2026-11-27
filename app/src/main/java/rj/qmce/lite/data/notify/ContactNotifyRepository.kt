@@ -12,6 +12,8 @@ import com.tencent.qqnt.kernel.nativeinterface.DoubtBuddyReqListRsp
 import com.tencent.qqnt.kernel.nativeinterface.IKernelBuddyListener
 import com.tencent.qqnt.kernel.nativeinterface.IOperateCallback
 import com.tencent.qqnt.kernel.nativeinterface.ReqType
+import com.tencent.qphone.base.util.BaseApplication
+import rj.qmce.lite.R
 import rj.qmce.lite.kernel.KernelBridge
 import rj.qmce.lite.kernel.SdkCompat
 
@@ -97,7 +99,7 @@ class ContactNotifyRepository(
     fun approve(uid: String, reqTime: Long, accept: Boolean, callback: (Boolean, String?) -> Unit) {
         val service = buddyService ?: KernelBridge.getBuddyService()
         if (service == null) {
-            callback(false, "好友服务不可用")
+            callback(false, BaseApplication.getContext().getString(R.string.notify_buddy_unavailable))
             return
         }
         val request = ApprovalBuddyRequest(

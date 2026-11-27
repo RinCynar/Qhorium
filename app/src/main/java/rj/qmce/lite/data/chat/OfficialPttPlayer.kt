@@ -2,8 +2,10 @@ package rj.qmce.lite.data.chat
 
 import android.util.Log
 import com.tencent.watch.aio_impl.ui.cell.ptt.AIOPttAudioPlayerStateListener
+import com.tencent.qphone.base.util.BaseApplication
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
+import rj.qmce.lite.R
 import java.util.concurrent.ConcurrentHashMap
 
 object OfficialPttPlayer {
@@ -22,7 +24,7 @@ object OfficialPttPlayer {
             publish(media.messageId) {
                 it.copy(
                     phase = PttPlaybackPhase.Failed,
-                    error = "语音消息无效"
+                    error = text(R.string.chat_voice_message_invalid)
                 )
             }
             return
@@ -34,11 +36,11 @@ object OfficialPttPlayer {
                 if (requested) {
                     it.copy(
                         phase = PttPlaybackPhase.Idle,
-                        error = "正在下载语音，请稍后再试",
+                        error = text(R.string.chat_voice_download_wait),
                         durationMillis = maxOf(it.durationMillis, media.durationSeconds * 1_000),
                     )
                 } else {
-                    it.copy(phase = PttPlaybackPhase.Failed, error = "语音文件路径不可用")
+                    it.copy(phase = PttPlaybackPhase.Failed, error = text(R.string.chat_voice_path_unavailable))
                 }
             }
             return
@@ -60,7 +62,7 @@ object OfficialPttPlayer {
         }.onFailure {
             Log.w(TAG, "ptt: toggle failed msg=${media.messageId}", it)
             publish(media.messageId) {
-                it.copy(phase = PttPlaybackPhase.Failed, error = "无法播放此语音")
+                it.copy(phase = PttPlaybackPhase.Failed, error = text(R.string.chat_voice_play_failed))
             }
         }
     }
@@ -127,6 +129,8 @@ object OfficialPttPlayer {
             }
         }
     }
+
+    private fun text(resourceId: Int): String = BaseApplication.getContext().getString(resourceId)
 
     private fun publish(
         messageId: Long,

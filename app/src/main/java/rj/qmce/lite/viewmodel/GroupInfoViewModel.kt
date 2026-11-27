@@ -2,11 +2,13 @@ package rj.qmce.lite.viewmodel
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.tencent.qphone.base.util.BaseApplication
 import com.tencent.qqnt.kernel.nativeinterface.GroupDetailInfo
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.launch
+import rj.qmce.lite.R
 import rj.qmce.lite.data.chat.GroupBulletinItem
 import rj.qmce.lite.data.chat.GroupInfoRepository
 
@@ -34,7 +36,10 @@ class GroupInfoViewModel : ViewModel() {
 
     fun load(groupCode: Long, forceRefresh: Boolean = false) {
         if (groupCode <= 0L) {
-            _state.value = GroupInfoState(groupCode = groupCode, error = "群号无效")
+            _state.value = GroupInfoState(
+                groupCode = groupCode,
+                error = BaseApplication.getContext().getString(R.string.group_management_invalid_group),
+            )
             return
         }
         if (!forceRefresh && loadedKey == groupCode && _state.value.detail != null) return
@@ -55,8 +60,12 @@ class GroupInfoViewModel : ViewModel() {
                 bulletins = bulletinResult.getOrElse { _state.value.bulletins },
                 loading = false,
                 bulletinLoading = false,
-                error = detailResult.exceptionOrNull()?.message,
-                bulletinError = bulletinResult.exceptionOrNull()?.message,
+                error = detailResult.exceptionOrNull()?.let {
+                    BaseApplication.getContext().getString(R.string.group_management_unavailable)
+                },
+                bulletinError = bulletinResult.exceptionOrNull()?.let {
+                    BaseApplication.getContext().getString(R.string.group_management_bulletin_unavailable)
+                },
             )
         }
     }

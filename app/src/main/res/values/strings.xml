@@ -886,4 +886,17 @@
     <string name="group_manage_mute_enable_detail">群成员将暂时不能发言。</string>
     <string name="group_manage_mute_disable_detail">群成员将恢复发言。</string>
     <string name="group_manage_confirm">确认</string>
+    <string name="group_management_bulletin_empty">群公告内容不能为空</string>
+    <string name="file_download_unsupported">暂不支持下载此文件</string>
+    <string name="rich_media_service_unavailable">消息服务不可用</string>
+    <string name="rich_media_image_request_failed">图片请求失败</string>
+    <string name="rich_media_audio_request_failed">语音请求失败</string>
+    <string name="rich_media_video_request_failed">视频请求失败</string>
+    <string name="rich_media_download_failed">下载失败</string>
+    <string name="rich_media_load_timeout">加载超时</string>
+    <string name="group_management_members_failed">获取群成员失败</string>
+    <string name="group_management_member_levels_failed">获取群等级失败</string>
+    <string name="chat_voice_download_wait">正在下载语音，请稍后再试</string>
+    <string name="chat_voice_message_invalid">语音消息无效</string>
+    <string name="chat_voice_path_unavailable">语音文件路径不可用</string>
 </resources>

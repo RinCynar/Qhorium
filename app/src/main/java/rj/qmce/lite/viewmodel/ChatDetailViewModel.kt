@@ -1038,7 +1038,7 @@ class ChatDetailViewModel(application: Application) : AndroidViewModel(applicati
     fun fileDownloadUnavailableReason(content: MessageContent.File): String? = when {
         content.invalidState != null && content.invalidState != 0 -> uiString(R.string.chat_file_expired)
         LocalMediaResolver.resolveFile(content.path) != null -> null
-        else -> RichMediaRepository.fileDownloadUnavailableReason()
+        else -> uiString(R.string.file_download_unsupported)
     }
 
     private fun md5File(file: File): String {

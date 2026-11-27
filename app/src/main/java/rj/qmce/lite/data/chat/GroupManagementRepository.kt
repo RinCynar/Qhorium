@@ -8,6 +8,8 @@ import com.tencent.qqnt.kernel.nativeinterface.IKernelGroupService
 import com.tencent.qqnt.kernel.nativeinterface.IOperateCallback
 import com.tencent.qqnt.kernel.nativeinterface.KickMemberResult
 import com.tencent.qqnt.kernelpublic.nativeinterface.MemberRole
+import com.tencent.qphone.base.util.BaseApplication
+import rj.qmce.lite.R
 import rj.qmce.lite.kernel.KernelBridge
 
 object GroupManagementRepository {
@@ -20,16 +22,16 @@ object GroupManagementRepository {
         callback: (Boolean, String?) -> Unit,
     ): Boolean {
         if (groupCode <= 0L) {
-            callback(false, "群号无效")
+            callback(false, text(R.string.group_management_invalid_group))
             return false
         }
         if (role != MemberRole.OWNER && role != MemberRole.ADMIN) {
-            callback(false, "当前账号没有群管理权限")
+            callback(false, text(R.string.group_management_no_permission))
             return false
         }
         val service = kernelGroupService()
         if (service == null) {
-            callback(false, "群管理服务不可用")
+            callback(false, text(R.string.group_management_unavailable))
             return false
         }
         return runCatching {
@@ -45,7 +47,7 @@ object GroupManagementRepository {
             true
         }.onFailure {
             Log.w(TAG, "set group all muted failed: group=$groupCode enabled=$enabled", it)
-            callback(false, "群管理请求失败")
+            callback(false, text(R.string.group_management_mute_failed))
             }.getOrDefault(false)
     }
 
@@ -57,27 +59,27 @@ object GroupManagementRepository {
         callback: (Boolean, String?) -> Unit,
     ): Boolean {
         if (groupCode <= 0L) {
-            callback(false, "群号无效")
+            callback(false, text(R.string.group_management_invalid_group))
             return false
         }
         if (memberUid.isBlank()) {
-            callback(false, "成员 UID 不可用")
+            callback(false, text(R.string.group_management_member_uid_unavailable))
             return false
         }
         if (actorRole != MemberRole.OWNER && actorRole != MemberRole.ADMIN) {
-            callback(false, "当前账号没有群管理权限")
+            callback(false, text(R.string.group_management_no_permission))
             return false
         }
         val normalizedTargetRole = targetRole.uppercase()
         if (normalizedTargetRole == MemberRole.OWNER.name ||
             (actorRole == MemberRole.ADMIN && normalizedTargetRole == MemberRole.ADMIN.name)
         ) {
-            callback(false, "当前账号不能移出该成员")
+            callback(false, text(R.string.group_manage_member_protected))
             return false
         }
         val service = KernelBridge.getGroupService()
         if (service == null) {
-            callback(false, "群管理服务不可用")
+            callback(false, text(R.string.group_management_unavailable))
             return false
         }
         return runCatching {
@@ -100,8 +102,7 @@ object GroupManagementRepository {
                                 null
                             } else {
                                 errorMessage?.takeIf { it.isNotBlank() }
-                                    ?: failed?.let { "成员操作失败 (${it.result})" }
-                                    ?: "移出成员失败 ($errorCode)"
+                                    ?: text(R.string.group_management_kick_failed)
                             },
                         )
                     }
@@ -110,7 +111,7 @@ object GroupManagementRepository {
             true
         }.onFailure {
             Log.w(TAG, "kick group member failed: group=$groupCode uid=$memberUid", it)
-            callback(false, "移出成员请求失败")
+            callback(false, text(R.string.group_management_kick_failed))
         }.getOrDefault(false)
     }
 
@@ -123,21 +124,21 @@ object GroupManagementRepository {
         callback: (Boolean, String?) -> Unit,
     ): Boolean {
         if (groupCode <= 0L) {
-            callback(false, "群号无效")
+            callback(false, text(R.string.group_management_invalid_group))
             return false
         }
         val content = text.trim()
         if (content.isBlank()) {
-            callback(false, "群公告内容不能为空")
+            callback(false, text(R.string.group_management_bulletin_empty))
             return false
         }
         if (role != MemberRole.OWNER && role != MemberRole.ADMIN) {
-            callback(false, "当前账号没有发布群公告的权限")
+            callback(false, text(R.string.group_management_bulletin_no_permission))
             return false
         }
         val service = kernelGroupService()
         if (service == null) {
-            callback(false, "群公告服务不可用")
+            callback(false, text(R.string.group_management_bulletin_unavailable))
             return false
         }
         return runCatching {
@@ -165,7 +166,7 @@ object GroupManagementRepository {
                         callback(
                             errorCode == 0,
                             errorMessage?.takeIf { it.isNotBlank() }
-                                ?: if (errorCode == 0) null else "发布群公告失败 ($errorCode)",
+                                ?: if (errorCode == 0) null else text(R.string.group_management_bulletin_failed),
                         )
                     }
                 },
@@ -173,7 +174,7 @@ object GroupManagementRepository {
             true
         }.onFailure {
             Log.w(TAG, "publish group bulletin failed: group=$groupCode", it)
-            callback(false, "发布群公告请求失败")
+            callback(false, text(R.string.group_management_bulletin_failed))
         }.getOrDefault(false)
     }
 
@@ -183,6 +184,8 @@ object GroupManagementRepository {
             groupService.invokeKernelServiceGetter()
         }.getOrNull()
     }
+
+    private fun text(resourceId: Int): String = BaseApplication.getContext().getString(resourceId)
 
     private fun IGroupService.invokeKernelServiceGetter(): IKernelGroupService? {
         val getter = javaClass.methods.firstOrNull {

@@ -3,6 +3,8 @@ package rj.qmce.lite.data.chat
 import android.util.Log
 import com.tencent.qqnt.kernel.nativeinterface.GroupMemberListResult
 import com.tencent.qqnt.kernel.nativeinterface.IGroupMemberListCallback
+import com.tencent.qphone.base.util.BaseApplication
+import rj.qmce.lite.R
 import rj.qmce.lite.kernel.KernelBridge
 import rj.qmce.lite.kernel.SdkCompat
 import java.util.concurrent.ConcurrentHashMap
@@ -35,7 +37,7 @@ object GroupMemberRepository {
         callback: (members: List<Member>?, error: String?) -> Unit,
     ): Boolean {
         if (groupCode <= 0L) {
-            callback(null, "群号无效")
+            callback(null, text(R.string.group_management_invalid_group))
             return false
         }
         if (!forceRefresh && cache.containsKey(groupCode)) {
@@ -45,7 +47,7 @@ object GroupMemberRepository {
 
         val service = KernelBridge.getGroupService()
         if (service == null) {
-            callback(null, "群服务不可用")
+            callback(null, text(R.string.group_management_unavailable))
             return false
         }
 
@@ -53,7 +55,7 @@ object GroupMemberRepository {
             service.getAllMemberList(groupCode, forceRefresh) { code, message, result ->
                 if (code != 0 || result == null) {
                     Log.w(TAG, "group members failed: group=$groupCode code=$code message=$message")
-                    callback(null, message?.takeIf { it.isNotBlank() } ?: "获取群成员失败")
+                    callback(null, message?.takeIf { it.isNotBlank() } ?: text(R.string.group_management_members_failed))
                     return@getAllMemberList
                 }
                 val members = parse(groupCode, result)
@@ -63,7 +65,7 @@ object GroupMemberRepository {
             true
         }.onFailure {
             Log.w(TAG, "group members request threw: group=$groupCode", it)
-            callback(null, "获取群成员失败")
+            callback(null, text(R.string.group_management_members_failed))
         }.getOrDefault(false)
     }
 
@@ -95,7 +97,7 @@ object GroupMemberRepository {
         callback: (levels: Map<String, Int>, error: String?) -> Unit,
     ): Boolean {
         if (groupCode <= 0L) {
-            callback(emptyMap(), "群号无效")
+            callback(emptyMap(), text(R.string.group_management_invalid_group))
             return false
         }
         val requestedUids = memberUids.asSequence()
@@ -119,7 +121,7 @@ object GroupMemberRepository {
         val service = KernelBridge.getGroupService()
         if (service == null) {
             pendingUids.forEach { uid -> memberLevelRequests.remove("$groupCode:$uid") }
-            callback(levels.toMap(), "群服务不可用")
+            callback(levels.toMap(), text(R.string.group_management_unavailable))
             return false
         }
         return runCatching {
@@ -134,7 +136,7 @@ object GroupMemberRepository {
                         pendingUids.forEach { uid -> memberLevelRequests.remove("$groupCode:$uid") }
                         if (code != 0 || result == null) {
                             Log.w(TAG, "member levels failed: group=$groupCode code=$code message=$message")
-                            callback(levels.toMap(), message?.takeIf { it.isNotBlank() } ?: "获取群等级失败")
+                            callback(levels.toMap(), message?.takeIf { it.isNotBlank() } ?: text(R.string.group_management_member_levels_failed))
                             return
                         }
                         pendingUids.forEach { uid ->
@@ -151,7 +153,7 @@ object GroupMemberRepository {
         }.onFailure {
             pendingUids.forEach { uid -> memberLevelRequests.remove("$groupCode:$uid") }
             Log.w(TAG, "member levels request threw: group=$groupCode", it)
-            callback(levels.toMap(), "获取群等级失败")
+            callback(levels.toMap(), text(R.string.group_management_member_levels_failed))
         }.getOrDefault(false)
     }
 
@@ -179,4 +181,6 @@ object GroupMemberRepository {
         .sortedWith(compareBy(String.CASE_INSENSITIVE_ORDER) { it.displayName })
         .mapIndexed { index, member -> member.copy(entryIndex = index) }
         .toList()
+
+    private fun text(resourceId: Int): String = BaseApplication.getContext().getString(resourceId)
 }
