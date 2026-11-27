@@ -27,6 +27,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
@@ -177,7 +178,7 @@ fun GroupInfoScreen(
                             contentAlignment = Alignment.Center,
                         ) {
                             Text(
-                                state.detail?.groupName?.firstOrNull()?.toString() ?: "群",
+                                state.detail?.groupName?.firstOrNull()?.toString() ?: context.getString(R.string.group_info_fallback),
                                 style = MaterialTheme.typography.titleLarge,
                                 fontWeight = FontWeight.Bold,
                                 color = MaterialTheme.colorScheme.primary,
@@ -192,7 +193,7 @@ fun GroupInfoScreen(
                             }
                         }
                         Text(
-                            state.detail?.groupName?.takeIf { it.isNotBlank() } ?: "群资料",
+                            state.detail?.groupName?.takeIf { it.isNotBlank() } ?: context.getString(R.string.group_info_title),
                             style = MaterialTheme.typography.titleSmall,
                             fontWeight = FontWeight.SemiBold,
                             textAlign = TextAlign.Center,
@@ -201,7 +202,7 @@ fun GroupInfoScreen(
                             modifier = Modifier.padding(top = 8.dp),
                         )
                         Text(
-                            "群号：$groupCode",
+                            context.getString(R.string.group_info_code, groupCode),
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                         )
@@ -271,23 +272,23 @@ fun GroupInfoScreen(
                 }
             }
             state.detail?.let { detail ->
-                groupField(transformationSpec, "群名", detail.groupName.orEmpty())
-                groupField(transformationSpec, "群名片", detail.remarkName.orEmpty().ifBlank { "未设置" })
-                groupField(transformationSpec, "成员", "${detail.memberNum}/${detail.maxMemberNum}")
-                groupField(transformationSpec, "群主 UID", detail.ownerUid.orEmpty().ifBlank { "未知" })
+                groupField(transformationSpec, context.getString(R.string.group_info_name), detail.groupName.orEmpty())
+                groupField(transformationSpec, context.getString(R.string.group_info_card), detail.remarkName.orEmpty().ifBlank { context.getString(R.string.group_info_unset) })
+                groupField(transformationSpec, context.getString(R.string.group_info_member), "${detail.memberNum}/${detail.maxMemberNum}")
+                groupField(transformationSpec, context.getString(R.string.group_info_owner_uid), detail.ownerUid.orEmpty().ifBlank { context.getString(R.string.group_info_unknown) })
                 groupField(
                     transformationSpec,
-                    "群权限",
-                    detail.cmdUinPrivilege?.name?.let(::groupRoleLabel) ?: "未知",
+                    context.getString(R.string.group_info_privilege),
+                    detail.cmdUinPrivilege?.name?.let { groupRoleLabel(context, it) } ?: context.getString(R.string.group_info_unknown),
                 )
-                groupField(transformationSpec, "全员禁言", if (detail.shutUpAllTimestamp > 0) "已开启" else "未开启")
+                groupField(transformationSpec, context.getString(R.string.group_info_mute), context.getString(if (detail.shutUpAllTimestamp > 0) R.string.group_info_enabled else R.string.group_info_disabled))
                 if (detail.groupMemo.orEmpty().isNotBlank()) {
-                    groupField(transformationSpec, "群简介", detail.groupMemo.orEmpty())
+                    groupField(transformationSpec, context.getString(R.string.group_info_memo), detail.groupMemo.orEmpty())
                 }
             }
             item(key = "group-bulletin-title") {
                 QmceListHeader(
-                    text = "群公告",
+                    text = context.getString(R.string.group_info_bulletin),
                     modifier = Modifier.transformedHeight(this, transformationSpec),
                     transformation = SurfaceTransformation(transformationSpec),
                 )
@@ -305,7 +306,7 @@ fun GroupInfoScreen(
             } else if (state.bulletins.isEmpty()) {
                 item(key = "group-bulletin-empty") {
                     Text(
-                        state.bulletinError ?: "暂无活动群公告",
+                        state.bulletinError ?: context.getString(R.string.group_info_no_bulletin),
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                         textAlign = TextAlign.Center,
@@ -327,17 +328,17 @@ fun GroupInfoScreen(
                         ) {
                             Column(Modifier.padding(horizontal = 12.dp, vertical = 8.dp)) {
                                 Text(
-                                    if (bulletin.pinned) "置顶公告" else "群公告",
+                                    context.getString(if (bulletin.pinned) R.string.group_info_pinned_bulletin else R.string.group_info_bulletin),
                                     style = MaterialTheme.typography.labelMedium,
                                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                                 )
                                 Text(
-                                    bulletin.text.ifBlank { "该公告没有可显示的文字内容" },
+                                    bulletin.text.ifBlank { context.getString(R.string.group_info_empty_bulletin) },
                                     style = MaterialTheme.typography.bodySmall,
                                     modifier = Modifier.padding(top = 3.dp),
                                 )
                                 Text(
-                                    bulletinTimeText(bulletin.createTime),
+                                    bulletinTimeText(bulletin.createTime, context.getString(R.string.group_info_unknown_time)),
                                     style = MaterialTheme.typography.labelSmall,
                                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                                     modifier = Modifier.padding(top = 4.dp),
@@ -351,11 +352,11 @@ fun GroupInfoScreen(
     }
 }
 
-private fun groupRoleLabel(role: String): String = when (role.uppercase(Locale.ROOT)) {
-    "OWNER" -> "群主"
-    "ADMIN" -> "管理员"
-    "MEMBER" -> "成员"
-    "STRANGER" -> "陌生人"
+private fun groupRoleLabel(context: android.content.Context, role: String): String = when (role.uppercase(Locale.ROOT)) {
+    "OWNER" -> context.getString(R.string.group_info_owner)
+    "ADMIN" -> context.getString(R.string.group_info_admin)
+    "MEMBER" -> context.getString(R.string.group_info_member)
+    "STRANGER" -> context.getString(R.string.group_info_stranger)
     else -> role
 }
 
@@ -382,10 +383,10 @@ private fun androidx.wear.compose.foundation.lazy.TransformingLazyColumnItemScop
                 .padding(horizontal = 16.dp, vertical = 5.dp),
         ) {
             Text(label, color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.labelMedium)
-            Text(value.ifBlank { "未知" }, style = MaterialTheme.typography.bodySmall, maxLines = 3, overflow = TextOverflow.Ellipsis)
+            Text(value.ifBlank { stringResource(R.string.group_info_unknown) }, style = MaterialTheme.typography.bodySmall, maxLines = 3, overflow = TextOverflow.Ellipsis)
         }
 }
 
-private fun bulletinTimeText(seconds: Int): String = runCatching {
-    TimeUtils.formatMonthDayHourMinute(seconds.toLong()).ifBlank { "未知时间" }
-}.getOrDefault("未知时间")
+private fun bulletinTimeText(seconds: Int, unknown: String): String = runCatching {
+    TimeUtils.formatMonthDayHourMinute(seconds.toLong()).ifBlank { unknown }
+}.getOrDefault(unknown)
