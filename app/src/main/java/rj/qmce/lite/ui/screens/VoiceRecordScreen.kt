@@ -227,6 +227,10 @@ fun VoiceRecordScreen(
             .getRuntimeService(ITranslateTextService::class.java, "")
     }.getOrNull()
 
+    fun vadAvailable(): Boolean = runCatching {
+        Class.forName("com.wx.voice.vad.WXVad", false, context.classLoader)
+    }.isSuccess
+
     fun cancelTranslation() {
         translationRequestId++
         translationTaskKey?.let { key ->
@@ -245,6 +249,10 @@ fun VoiceRecordScreen(
     fun startTranslation(state: VoiceRecordState.Ready) {
         if (!state.pcmFile.isFile || state.pcmFile.length() <= 0L) {
             recordState = state.copy(errorMessage = null, errorResId = R.string.voice_record_pcm_missing)
+            return
+        }
+        if (!vadAvailable()) {
+            recordState = state.copy(errorMessage = null, errorResId = R.string.voice_record_convert_failed)
             return
         }
         val service = translationService()
