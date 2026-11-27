@@ -1,4 +1,15 @@
 <resources>
+    <string name="contacts_waiting_kernel">等待内核服务...</string>
+    <string name="contacts_kernel_failed">内核服务初始化失败，稍后自动重试...</string>
+    <string name="contacts_loading_status">加载联系人...</string>
+    <string name="contacts_sync_timeout">联系人网络同步超时，稍后自动重试</string>
+    <string name="contacts_loading_retry">联系人加载失败，正在重试</string>
+    <string name="contacts_groups_unavailable">群服务不可用</string>
+    <string name="contacts_groups_listener_failed">群列表监听注册失败</string>
+    <string name="contacts_groups_timeout">加载群列表超时</string>
+    <string name="contacts_groups_empty">暂无群聊</string>
+    <string name="contacts_groups_failed">加载群列表失败</string>
+    <string name="contacts_data_retry">联系人服务暂未返回数据，正在重试</string>
     <string name="notification_friend_request_fallback">请求添加你为好友</string>
     <string name="notification_new_friend">新朋友</string>
     <string name="notification_group_notice">群通知</string>

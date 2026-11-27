@@ -42,6 +42,7 @@ import com.tencent.qqnt.kernel.nativeinterface.MemberInfo
 import com.tencent.qqnt.kernel.nativeinterface.RemindGroupBulletinMsg
 import com.tencent.qqnt.kernel.nativeinterface.StatusInfo
 import com.tencent.qqnt.watch.contact.api.IContactRuntimeService
+import com.tencent.qphone.base.util.BaseApplication
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -57,6 +58,7 @@ import java.text.Collator
 import java.util.Locale
 import mqq.app.AppRuntime
 import rj.qmce.lite.QmceApplication
+import rj.qmce.lite.R
 import rj.qmce.lite.data.cache.SwrSnapshotManager
 import rj.qmce.lite.kernel.KernelBridge
 import rj.qmce.lite.kernel.SdkCompat
@@ -425,12 +427,12 @@ class ContactsViewModel : ViewModel() {
     }
 
     fun markWaitingForKernel() {
-        _statusText.value = "等待内核服务..."
+        _statusText.value = BaseApplication.getContext().getString(R.string.contacts_waiting_kernel)
         _loading.value = false
     }
 
     fun markKernelInitFailed() {
-        _statusText.value = "内核服务初始化失败，稍后自动重试..."
+        _statusText.value = BaseApplication.getContext().getString(R.string.contacts_kernel_failed)
         _loading.value = false
     }
 
@@ -442,12 +444,12 @@ class ContactsViewModel : ViewModel() {
         if (_loading.value && _categories.value.isEmpty()) return
         if (_categories.value.isEmpty()) {
             _loading.value = true
-            _statusText.value = "加载联系人..."
+            _statusText.value = BaseApplication.getContext().getString(R.string.contacts_loading_status)
         }
 
         if (!KernelBridge.areCoreServicesReady()) {
             if (_categories.value.isEmpty()) {
-                _statusText.value = "等待内核服务..."
+                _statusText.value = BaseApplication.getContext().getString(R.string.contacts_waiting_kernel)
             }
             viewModelScope.launch(Dispatchers.IO) {
                 val ready = KernelBridge.awaitCoreServices(
@@ -457,7 +459,7 @@ class ContactsViewModel : ViewModel() {
                 val svc = KernelBridge.getBuddyService()
                 if (!ready || svc == null) {
                     if (_categories.value.isEmpty()) {
-                        _statusText.value = "等待内核服务..."
+                        _statusText.value = BaseApplication.getContext().getString(R.string.contacts_waiting_kernel)
                         _loading.value = false
                     }
                     scheduleRetry(runtime, "buddy-service-unavailable")
@@ -477,7 +479,7 @@ class ContactsViewModel : ViewModel() {
         }
 
         if (_categories.value.isEmpty()) {
-            _statusText.value = "等待内核服务..."
+            _statusText.value = BaseApplication.getContext().getString(R.string.contacts_waiting_kernel)
         }
         viewModelScope.launch(Dispatchers.IO) {
             val deadline = System.currentTimeMillis() + 30_000
@@ -492,7 +494,7 @@ class ContactsViewModel : ViewModel() {
                 requestInitialBuddyList(svc, runtime)
             } else {
                 if (_categories.value.isEmpty()) {
-                    _statusText.value = "等待内核服务..."
+                    _statusText.value = BaseApplication.getContext().getString(R.string.contacts_waiting_kernel)
                     _loading.value = false
                 }
                 scheduleRetry(runtime, "buddy-service-unavailable")
@@ -575,7 +577,7 @@ class ContactsViewModel : ViewModel() {
 
             if (!success && _categories.value.isEmpty()) {
                 _loading.value = false
-                _statusText.value = "联系人网络同步超时，稍后自动重试"
+                _statusText.value = BaseApplication.getContext().getString(R.string.contacts_sync_timeout)
                 scheduleRetry(runtime, "network-sync-timeout")
             } else {
                 loadGroups(forceRefresh = false)
@@ -602,7 +604,7 @@ class ContactsViewModel : ViewModel() {
                 if (!fromPush) {
                     loaded = false
                     _loading.value = false
-                    _statusText.value = "联系人加载失败，正在重试"
+                    _statusText.value = BaseApplication.getContext().getString(R.string.contacts_loading_retry)
                     Log.e(TAG, "process buddy list failed", error)
                     scheduleRetry(runtime, "process-${error.javaClass.simpleName}")
                 }
@@ -629,13 +631,13 @@ class ContactsViewModel : ViewModel() {
             ?: KernelBridge.awaitGroupService()
             ?: run {
                 Log.w(TAG, "group service unavailable")
-                _groupsError.value = "群服务不可用"
+                _groupsError.value = BaseApplication.getContext().getString(R.string.contacts_groups_unavailable)
                 _groupsLoading.value = false
                 return
             }
         if (!registerGroupListener(service)) {
             Log.w(TAG, "group listener registration failed")
-            _groupsError.value = "群列表监听注册失败"
+            _groupsError.value = BaseApplication.getContext().getString(R.string.contacts_groups_listener_failed)
             _groupsLoading.value = false
             return
         }
@@ -654,7 +656,7 @@ class ContactsViewModel : ViewModel() {
                 pending.await()
             }
             if (groups == null) {
-                _groupsError.value = "加载群列表超时"
+                _groupsError.value = BaseApplication.getContext().getString(R.string.contacts_groups_timeout)
                 if (_groups.value.isEmpty()) {
                     _groups.value = emptyList()
                 }
@@ -664,14 +666,14 @@ class ContactsViewModel : ViewModel() {
                     _groups.value = groups
                 }
                 if (groups.isEmpty()) {
-                    _groupsError.value = "暂无群聊"
+                    _groupsError.value = BaseApplication.getContext().getString(R.string.contacts_groups_empty)
                 }
                 Log.d(TAG, "loaded ${groups.size} groups")
                 persistContactsSnapshot()
             }
         } catch (error: Throwable) {
             Log.w(TAG, "load groups failed", error)
-            _groupsError.value = "加载群列表失败"
+            _groupsError.value = BaseApplication.getContext().getString(R.string.contacts_groups_failed)
             if (_groups.value.isEmpty()) {
                 _groups.value = emptyList()
             }
@@ -737,7 +739,7 @@ class ContactsViewModel : ViewModel() {
         reason: String,
     ) {
         Log.d(TAG, "fallback getBuddyList(true), reason=$reason")
-        _statusText.value = "联系人服务暂未返回数据，正在重试"
+        _statusText.value = BaseApplication.getContext().getString(R.string.contacts_data_retry)
         runCatching {
             buddySvc.getBuddyList(true, object : com.tencent.qqnt.kernel.nativeinterface.IOperateCallback {
                 override fun onResult(code: Int, errMsg: String?) {
