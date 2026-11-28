@@ -67,6 +67,7 @@ class SendLifecycleSourceTest {
         val statusBlock = screen.substringAfter("if (message.isSelf && message.status == 1)")
             .substringBefore("Column(\n            modifier = Modifier.widthIn(max = MessageBubbleMaxWidth)")
         assertTrue(statusBlock.contains("message.status == 2"))
+        assertTrue(statusBlock.contains("isTextMessage"))
         assertTrue(statusBlock.contains("R.string.chat_msg_status_sent"))
         assertTrue(statusBlock.contains("Box("))
 
