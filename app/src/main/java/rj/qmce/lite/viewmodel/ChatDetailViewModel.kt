@@ -79,6 +79,46 @@ data class ChatDetailStatus(
     val isTransient: Boolean = false,
 )
 
+/**
+ * Holds the production completion lookup for voice messages and applies rich-media
+ * progress notifications to voice progress. [ChatDetailViewModel.applyRichMediaNotify]
+ * routes the voice branch of the message-progress notification through this tracker, so
+ * the completion set and the notify decision it makes are the ones production uses.
+ *
+ * A voice whose md5 is registered as complete via [markVoiceComplete] has its progress
+ * cleared to null, so a late notify cannot resurrect a stale progress value; only an
+ * uncompleted voice takes the notify's progress, and a notify that carries no progress
+ * leaves an uncompleted voice's progress unchanged.
+ */
+internal class VoiceProgressTracker {
+    private val completedVoiceMd5s = HashSet<String>()
+
+    fun markVoiceComplete(md5: String) {
+        completedVoiceMd5s += md5
+    }
+
+    fun clear() {
+        completedVoiceMd5s.clear()
+    }
+
+    /**
+     * Applies a rich-media progress notify to a voice message's progress using this
+     * tracker's actual completion lookup. This is the voice-branch decision executed by
+     * [ChatDetailViewModel.applyRichMediaNotify] for the message-progress notification
+     * route.
+     */
+    fun progressAfterNotify(
+        voiceMd5: String?,
+        currentProgress: Int?,
+        notifyProgress: Int?,
+    ): Int? = ChatDetailViewModel.voiceProgressAfterRichMediaNotify(
+        completedVoiceMd5s,
+        voiceMd5,
+        currentProgress,
+        notifyProgress,
+    )
+}
+
 class ChatDetailViewModel(application: Application) : AndroidViewModel(application) {
 
     @Volatile private var uiContext: Context? = null
@@ -121,14 +161,14 @@ class ChatDetailViewModel(application: Application) : AndroidViewModel(applicati
 
         /**
          * Applies a rich-media progress notify to a voice message's progress using the
-         * actual completion lookup in [completedVoiceMd5s]. A voice whose md5 is in the
-         * completion set has its progress cleared to null, so a late notify cannot
-         * resurrect a stale progress value; only an uncompleted voice takes the notify's
-         * progress, and a notify that carries no progress leaves an uncompleted voice's
-         * progress unchanged.
+         * given completion lookup. A voice whose md5 is in the completion set has its
+         * progress cleared to null, so a late notify cannot resurrect a stale progress
+         * value; only an uncompleted voice takes the notify's progress, and a notify that
+         * carries no progress leaves an uncompleted voice's progress unchanged.
          *
          * This is the decision logic used by [ChatDetailViewModel.applyRichMediaNotify]
-         * for the voice branch of the message-progress notification route.
+         * (via [VoiceProgressTracker]) for the voice branch of the message-progress
+         * notification route.
          */
         internal fun voiceProgressAfterRichMediaNotify(
             completedVoiceMd5s: Set<String>,
@@ -528,7 +568,7 @@ class ChatDetailViewModel(application: Application) : AndroidViewModel(applicati
     private val messageServiceConnectionInFlight = AtomicBoolean(false)
     private var selfUin: Long = 0L
     private var peerId: String = "" // QQ号，用于 RecentMessageStore key
-    private val completedVoiceMd5s = HashSet<String>()
+    private val voiceProgressTracker = VoiceProgressTracker()
 
     val currentPeerUid: String get() = contact?.peerUid ?: ""
     val currentPeerUin: String get() = peerId
@@ -735,8 +775,7 @@ class ChatDetailViewModel(application: Application) : AndroidViewModel(applicati
                             message.elements.orEmpty()
                                 .mapNotNull { it.pttElement }
                                 .forEach { voice ->
-                                    val targetProgress = voiceProgressAfterRichMediaNotify(
-                                        completedVoiceMd5s,
+                                    val targetProgress = voiceProgressTracker.progressAfterNotify(
                                         voice.md5HexStr,
                                         voice.progress,
                                         null,
@@ -768,8 +807,7 @@ class ChatDetailViewModel(application: Application) : AndroidViewModel(applicati
             val path = notify.filePath?.takeIf { it.isNotBlank() }
             var changed = false
             element.pttElement?.let { voice ->
-                val targetProgress = voiceProgressAfterRichMediaNotify(
-                    completedVoiceMd5s,
+                val targetProgress = voiceProgressTracker.progressAfterNotify(
                     voice.md5HexStr,
                     voice.progress,
                     progress,
@@ -1855,7 +1893,7 @@ class ChatDetailViewModel(application: Application) : AndroidViewModel(applicati
                     }
                 }
             if (!completedVoiceMd5.isNullOrBlank()) {
-                completedVoiceMd5s += completedVoiceMd5
+                voiceProgressTracker.markVoiceComplete(completedVoiceMd5)
             }
             updated || changed
         }
@@ -1928,7 +1966,7 @@ class ChatDetailViewModel(application: Application) : AndroidViewModel(applicati
 
     override fun onCleared() {
         messageLoadJob?.cancel()
-        completedVoiceMd5s.clear()
+        voiceProgressTracker.clear()
         chatSession.incrementAndGet()
         forwardDetailRequest.incrementAndGet()
         replySourceRequest.incrementAndGet()
