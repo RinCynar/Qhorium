@@ -83,6 +83,14 @@ android {
         targetCompatibility = JavaVersion.VERSION_17
     }
 
+    testOptions {
+        unitTests {
+            // Lets unit tests instantiate Android framework-backed production types
+            // (e.g. AndroidViewModel and its Handler fields) on the JVM without a device.
+            isReturnDefaultValues = true
+        }
+    }
+
     packaging {
         jniLibs {
             useLegacyPackaging = true
