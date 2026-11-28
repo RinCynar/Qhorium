@@ -57,7 +57,8 @@ class SendLifecycleSourceTest {
     @Test
     fun sendAckShowsTextCompletedStateAndGuardsVoiceProgress() {
         // Text: a successful send acknowledgement marks the already-open chat
-        // item as completed, and the screen renders a visible completed label.
+        // item as completed, and the screen renders a visible completed label
+        // only for pure-text messages.
         val vmSource = File("src/main/java/rj/qmce/lite/viewmodel/ChatDetailViewModel.kt").readText()
         val refresh = vmSource.substringAfter("private fun mergeSentMessageIntoOpenChat(")
             .substringBefore("private fun sameMessageKey(")
@@ -67,9 +68,22 @@ class SendLifecycleSourceTest {
         val statusBlock = screen.substringAfter("if (message.isSelf && message.status == 1)")
             .substringBefore("Column(\n            modifier = Modifier.widthIn(max = MessageBubbleMaxWidth)")
         assertTrue(statusBlock.contains("message.status == 2"))
-        assertTrue(statusBlock.contains("isTextMessage"))
+        assertTrue(statusBlock.contains("isTextOnlyMessage"))
         assertTrue(statusBlock.contains("R.string.chat_msg_status_sent"))
         assertTrue(statusBlock.contains("Box("))
+
+        // The completion badge is limited to pure-text messages: the predicate
+        // requires every content to be Text, so mixed text+image/video and
+        // media-only messages are excluded from the badge.
+        val textOnlyPredicate = screen.substringAfter("val isTextOnlyMessage")
+            .substringBefore("Row(")
+        assertTrue(textOnlyPredicate.contains("isNotEmpty"))
+        assertTrue(textOnlyPredicate.contains(".all"))
+        assertTrue(textOnlyPredicate.contains("MessageContent.Text"))
+
+        // Media-only presentation is unchanged: image/video rendering stays.
+        assertTrue(screen.contains("LocalMessageImage("))
+        assertTrue(screen.contains("VideoMessageContent("))
 
         val strings = File("src/main/res/values/strings.xml").readText()
         assertTrue(strings.contains("chat_msg_status_sent"))

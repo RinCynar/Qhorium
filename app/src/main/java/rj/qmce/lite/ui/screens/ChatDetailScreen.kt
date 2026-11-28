@@ -1446,9 +1446,8 @@ internal fun MessageBubble(
         it is ChatDetailViewModel.MessageContent.Image ||
                 it is ChatDetailViewModel.MessageContent.Video
     }
-    val isTextMessage = message.contents.any {
-        it is ChatDetailViewModel.MessageContent.Text
-    }
+    val isTextOnlyMessage = message.contents.isNotEmpty() &&
+        message.contents.all { it is ChatDetailViewModel.MessageContent.Text }
 
     Row(
         modifier = Modifier
@@ -1473,7 +1472,7 @@ internal fun MessageBubble(
                     .padding(end = 4.dp, bottom = 4.dp)
                     .size(14.dp),
             )
-        } else if (message.isSelf && message.status == 2 && isTextMessage) {
+        } else if (message.isSelf && message.status == 2 && isTextOnlyMessage) {
             Box(
                 modifier = Modifier
                     .padding(end = 4.dp, bottom = 4.dp)
