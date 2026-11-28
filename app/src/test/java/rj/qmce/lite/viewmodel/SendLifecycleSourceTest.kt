@@ -53,4 +53,19 @@ class SendLifecycleSourceTest {
         assertTrue(refresh.contains("mergeMessages(listOf(record), expected)"))
         assertTrue(refresh.contains("if (changed && isCurrentSession(session)) emitMessages()"))
     }
+
+    @Test
+    fun sendAckUpdatesOpenChatByContentAndGuardsVoiceProgress() {
+        val source = File("src/main/java/rj/qmce/lite/viewmodel/ChatDetailViewModel.kt").readText()
+
+        val refresh = source.substringAfter("private fun mergeSentMessageIntoOpenChat(")
+            .substringBefore("private fun sameMessageKey(")
+        assertTrue(refresh.contains("isSameSentContent"))
+        assertTrue(refresh.contains("message.sendStatus = 2"))
+        assertTrue(refresh.contains("completedVoiceMd5s"))
+
+        val richMedia = source.substringAfter("private fun applyRichMediaNotify(")
+            .substringBefore("private fun runWhenMessageServiceReady")
+        assertTrue(richMedia.contains("completedVoiceMd5s"))
+    }
 }

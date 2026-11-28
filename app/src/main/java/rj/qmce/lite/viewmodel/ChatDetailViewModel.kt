@@ -506,6 +506,7 @@ class ChatDetailViewModel(application: Application) : AndroidViewModel(applicati
     private val messageServiceConnectionInFlight = AtomicBoolean(false)
     private var selfUin: Long = 0L
     private var peerId: String = "" // QQ号，用于 RecentMessageStore key
+    private val completedVoiceMd5s = HashSet<String>()
 
     val currentPeerUid: String get() = contact?.peerUid ?: ""
     val currentPeerUin: String get() = peerId
@@ -723,10 +724,18 @@ class ChatDetailViewModel(application: Application) : AndroidViewModel(applicati
             val path = notify.filePath?.takeIf { it.isNotBlank() }
             var changed = false
             element.pttElement?.let { voice ->
-                progress?.let {
-                    if (voice.progress != it) {
-                        voice.progress = it
+                val voiceCompleted = voice.md5HexStr != null && completedVoiceMd5s.contains(voice.md5HexStr)
+                if (voiceCompleted) {
+                    if (voice.progress != null) {
+                        voice.progress = null
                         changed = true
+                    }
+                } else {
+                    progress?.let {
+                        if (voice.progress != it) {
+                            voice.progress = it
+                            changed = true
+                        }
                     }
                 }
                 path?.let {
@@ -1786,20 +1795,29 @@ class ChatDetailViewModel(application: Application) : AndroidViewModel(applicati
         val session = chatSession.get()
         if (!isCurrentSession(session) || !belongsToContact(record, expected)) return
         var changed = mergeMessages(listOf(record), expected) > 0
-        if (!completedVoiceMd5.isNullOrBlank()) {
-            changed = synchronized(messageLock) {
-                var voiceChanged = false
-                msgList.filter { belongsToContact(it, expected) }.forEach { message ->
-                    message.elements.orEmpty()
-                        .mapNotNull { it.pttElement }
-                        .filter { it.md5HexStr == completedVoiceMd5 && it.progress == 0 }
-                        .forEach {
-                            it.progress = null
-                            voiceChanged = true
-                        }
+        changed = synchronized(messageLock) {
+            var updated = false
+            msgList.filter { belongsToContact(it, expected) }
+                .filter { isSameSentContent(it, record) }
+                .forEach { message ->
+                    if (message.sendStatus != 2) {
+                        message.sendStatus = 2
+                        updated = true
+                    }
+                    if (!completedVoiceMd5.isNullOrBlank()) {
+                        message.elements.orEmpty()
+                            .mapNotNull { it.pttElement }
+                            .filter { it.md5HexStr == completedVoiceMd5 && it.progress == 0 }
+                            .forEach {
+                                it.progress = null
+                                updated = true
+                            }
+                    }
                 }
-                voiceChanged
-            } || changed
+            if (!completedVoiceMd5.isNullOrBlank()) {
+                completedVoiceMd5s += completedVoiceMd5
+            }
+            updated || changed
         }
         if (changed && isCurrentSession(session)) emitMessages()
     }
@@ -1853,8 +1871,24 @@ class ChatDetailViewModel(application: Application) : AndroidViewModel(applicati
             }
         }.orEmpty()
 
+    private fun isSameSentContent(existing: MsgRecord, sent: MsgRecord): Boolean =
+        existing.chatType == sent.chatType &&
+            existing.peerUid == sent.peerUid &&
+            existing.senderUin == sent.senderUin &&
+            sentElementContent(existing) == sentElementContent(sent)
+
+    private fun sentElementContent(record: MsgRecord): String =
+        record.elements?.joinToString(separator = ",") { element ->
+            when (element.elementType) {
+                1 -> "1:${element.textElement?.content.orEmpty()}"
+                4 -> "4:${element.pttElement?.md5HexStr.orEmpty()}"
+                else -> "${element.elementType}"
+            }
+        }.orEmpty()
+
     override fun onCleared() {
         messageLoadJob?.cancel()
+        completedVoiceMd5s.clear()
         chatSession.incrementAndGet()
         forwardDetailRequest.incrementAndGet()
         replySourceRequest.incrementAndGet()
