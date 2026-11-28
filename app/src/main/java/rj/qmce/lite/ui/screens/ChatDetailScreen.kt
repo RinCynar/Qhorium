@@ -1470,6 +1470,27 @@ internal fun MessageBubble(
                     .padding(end = 4.dp, bottom = 4.dp)
                     .size(14.dp),
             )
+        } else if (message.isSelf && message.status == 2) {
+            Box(
+                modifier = Modifier
+                    .padding(end = 4.dp, bottom = 4.dp)
+                    .background(
+                        MaterialTheme.colorScheme.surfaceContainerHigh,
+                        RoundedCornerShape(6.dp),
+                    )
+                    .border(
+                        1.dp,
+                        MaterialTheme.colorScheme.outlineVariant,
+                        RoundedCornerShape(6.dp),
+                    )
+                    .padding(horizontal = 4.dp, vertical = 1.dp),
+            ) {
+                Text(
+                    text = stringResource(R.string.chat_msg_status_sent),
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    style = MaterialTheme.typography.labelSmall,
+                )
+            }
         }
         Column(
             modifier = Modifier.widthIn(max = MessageBubbleMaxWidth),

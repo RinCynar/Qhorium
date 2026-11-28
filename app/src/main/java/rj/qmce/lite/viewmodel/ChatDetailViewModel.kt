@@ -705,7 +705,28 @@ class ChatDetailViewModel(application: Application) : AndroidViewModel(applicati
         val chatContact = contact
         notify.msgRecord?.let { record ->
             if (chatContact != null) {
-                return mergeMessages(listOf(record), chatContact) > 0
+                var changed = mergeMessages(listOf(record), chatContact) > 0
+                changed = synchronized(messageLock) {
+                    var updated = false
+                    if (record.msgId > 0L) {
+                        msgList.filter { belongsToContact(it, chatContact) && it.msgId == record.msgId }
+                            .forEach { message ->
+                                message.elements.orEmpty()
+                                    .mapNotNull { it.pttElement }
+                                    .filter {
+                                        it.md5HexStr != null &&
+                                            completedVoiceMd5s.contains(it.md5HexStr) &&
+                                            it.progress != null
+                                    }
+                                    .forEach {
+                                        it.progress = null
+                                        updated = true
+                                    }
+                            }
+                    }
+                    updated || changed
+                }
+                return changed
             }
         }
         if (notify.msgId <= 0L || notify.msgElementId <= 0L) return false

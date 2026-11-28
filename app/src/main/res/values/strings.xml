@@ -509,6 +509,7 @@
     <string name="chat_multi_selected_count">已选 %1$d 条</string>
     <string name="chat_multi_exit">退出多选</string>
     <string name="chat_msg_status_failed">发送失败</string>
+    <string name="chat_msg_status_sent">已发送</string>
     <string name="chat_toast_no_copyable_text">没有可复制的文字</string>
     <string name="chat_toast_no_shareable_content">没有可分享的内容</string>
     <string name="chat_toast_image_not_cached">图片尚未缓存</string>

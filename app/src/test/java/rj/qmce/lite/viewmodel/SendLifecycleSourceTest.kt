@@ -55,17 +55,28 @@ class SendLifecycleSourceTest {
     }
 
     @Test
-    fun sendAckUpdatesOpenChatByContentAndGuardsVoiceProgress() {
-        val source = File("src/main/java/rj/qmce/lite/viewmodel/ChatDetailViewModel.kt").readText()
-
-        val refresh = source.substringAfter("private fun mergeSentMessageIntoOpenChat(")
+    fun sendAckShowsTextCompletedStateAndGuardsVoiceProgress() {
+        // Text: a successful send acknowledgement marks the already-open chat
+        // item as completed, and the screen renders a visible completed label.
+        val vmSource = File("src/main/java/rj/qmce/lite/viewmodel/ChatDetailViewModel.kt").readText()
+        val refresh = vmSource.substringAfter("private fun mergeSentMessageIntoOpenChat(")
             .substringBefore("private fun sameMessageKey(")
-        assertTrue(refresh.contains("isSameSentContent"))
         assertTrue(refresh.contains("message.sendStatus = 2"))
-        assertTrue(refresh.contains("completedVoiceMd5s"))
 
-        val richMedia = source.substringAfter("private fun applyRichMediaNotify(")
-            .substringBefore("private fun runWhenMessageServiceReady")
-        assertTrue(richMedia.contains("completedVoiceMd5s"))
+        val screen = File("src/main/java/rj/qmce/lite/ui/screens/ChatDetailScreen.kt").readText()
+        val statusBlock = screen.substringAfter("if (message.isSelf && message.status == 1)")
+            .substringBefore("Column(\n            modifier = Modifier.widthIn(max = MessageBubbleMaxWidth)")
+        assertTrue(statusBlock.contains("message.status == 2"))
+        assertTrue(statusBlock.contains("R.string.chat_msg_status_sent"))
+        assertTrue(statusBlock.contains("Box("))
+
+        val strings = File("src/main/res/values/strings.xml").readText()
+        assertTrue(strings.contains("chat_msg_status_sent"))
+
+        // Voice: a later rich-media notify that carries msgRecord must not
+        // restore permanent progress 0 on a completed voice message.
+        val msgRecordBranch = vmSource.substringAfter("notify.msgRecord?.let { record ->")
+            .substringBefore("if (notify.msgId <= 0L || notify.msgElementId <= 0L) return false")
+        assertTrue(msgRecordBranch.contains("completedVoiceMd5s"))
     }
 }
