@@ -224,25 +224,6 @@ internal fun voiceIdleStatus(progress: Int?, error: String?): VoiceIdleStatus = 
     else -> VoiceIdleStatus.TapToPlay
 }
 
-/**
- * Applies a rich-media progress notify to a voice message's progress, capturing the
- * voice-branch notify/state transition handled by [ChatDetailViewModel]. A voice that
- * has completed has its progress cleared to null, so a later notify cannot resurrect a
- * stale progress value; only an uncompleted voice takes the notify's progress, and a
- * notify that carries no progress leaves an uncompleted voice's progress unchanged.
- *
- * The resulting value is what [voiceIdleStatus] renders.
- */
-internal fun voiceProgressAfterNotify(
-    currentProgress: Int?,
-    voiceCompleted: Boolean,
-    notifyProgress: Int?,
-): Int? = when {
-    voiceCompleted -> null
-    notifyProgress != null -> notifyProgress
-    else -> currentProgress
-}
-
 private sealed interface ChatTimelineItem {
     val key: String
 

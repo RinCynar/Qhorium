@@ -118,6 +118,28 @@ class ChatDetailViewModel(application: Application) : AndroidViewModel(applicati
         private const val REPLY_SOURCE_TIMEOUT_MS = 15_000L
         private const val PTT_TRANSLATION_TIMEOUT_MS = 20_000L
         private const val PTT_TRANSLATION_REFRESH_DELAY_MS = 800L
+
+        /**
+         * Applies a rich-media progress notify to a voice message's progress using the
+         * actual completion lookup in [completedVoiceMd5s]. A voice whose md5 is in the
+         * completion set has its progress cleared to null, so a late notify cannot
+         * resurrect a stale progress value; only an uncompleted voice takes the notify's
+         * progress, and a notify that carries no progress leaves an uncompleted voice's
+         * progress unchanged.
+         *
+         * This is the decision logic used by [ChatDetailViewModel.applyRichMediaNotify]
+         * for the voice branch of the message-progress notification route.
+         */
+        internal fun voiceProgressAfterRichMediaNotify(
+            completedVoiceMd5s: Set<String>,
+            voiceMd5: String?,
+            currentProgress: Int?,
+            notifyProgress: Int?,
+        ): Int? = when {
+            voiceMd5 != null && completedVoiceMd5s.contains(voiceMd5) -> null
+            notifyProgress != null -> notifyProgress
+            else -> currentProgress
+        }
     }
 
     sealed interface MessageContent {
@@ -708,22 +730,23 @@ class ChatDetailViewModel(application: Application) : AndroidViewModel(applicati
                 var changed = mergeMessages(listOf(record), chatContact) > 0
                 changed = synchronized(messageLock) {
                     var updated = false
-                    if (record.msgId > 0L) {
-                        msgList.filter { belongsToContact(it, chatContact) && it.msgId == record.msgId }
-                            .forEach { message ->
-                                message.elements.orEmpty()
-                                    .mapNotNull { it.pttElement }
-                                    .filter {
-                                        it.md5HexStr != null &&
-                                            completedVoiceMd5s.contains(it.md5HexStr) &&
-                                            it.progress != null
-                                    }
-                                    .forEach {
-                                        it.progress = null
+                    msgList.filter { belongsToContact(it, chatContact) && sameMessageKey(it, record) }
+                        .forEach { message ->
+                            message.elements.orEmpty()
+                                .mapNotNull { it.pttElement }
+                                .forEach { voice ->
+                                    val targetProgress = voiceProgressAfterRichMediaNotify(
+                                        completedVoiceMd5s,
+                                        voice.md5HexStr,
+                                        voice.progress,
+                                        null,
+                                    )
+                                    if (voice.progress != targetProgress) {
+                                        voice.progress = targetProgress
                                         updated = true
                                     }
-                            }
-                    }
+                                }
+                        }
                     updated || changed
                 }
                 return changed
@@ -745,19 +768,15 @@ class ChatDetailViewModel(application: Application) : AndroidViewModel(applicati
             val path = notify.filePath?.takeIf { it.isNotBlank() }
             var changed = false
             element.pttElement?.let { voice ->
-                val voiceCompleted = voice.md5HexStr != null && completedVoiceMd5s.contains(voice.md5HexStr)
-                if (voiceCompleted) {
-                    if (voice.progress != null) {
-                        voice.progress = null
-                        changed = true
-                    }
-                } else {
-                    progress?.let {
-                        if (voice.progress != it) {
-                            voice.progress = it
-                            changed = true
-                        }
-                    }
+                val targetProgress = voiceProgressAfterRichMediaNotify(
+                    completedVoiceMd5s,
+                    voice.md5HexStr,
+                    voice.progress,
+                    progress,
+                )
+                if (voice.progress != targetProgress) {
+                    voice.progress = targetProgress
+                    changed = true
                 }
                 path?.let {
                     if (voice.filePath != it) {

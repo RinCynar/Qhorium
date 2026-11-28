@@ -10,7 +10,6 @@ import rj.qmce.lite.ui.screens.VoiceIdleStatus
 import rj.qmce.lite.ui.screens.isTextOnlyMessage
 import rj.qmce.lite.ui.screens.messageStatusIndicator
 import rj.qmce.lite.ui.screens.voiceIdleStatus
-import rj.qmce.lite.ui.screens.voiceProgressAfterNotify
 import rj.qmce.lite.viewmodel.ChatDetailViewModel.MessageContent
 import rj.qmce.lite.viewmodel.ChatDetailViewModel.UiMsg
 
@@ -167,17 +166,22 @@ class SendLifecycleSourceTest {
 
     @Test
     fun completedVoiceWithClearedProgressFallsBackToTapToPlay() {
-        // After a voice message completes its progress is cleared to null, so a late
-        // progress notify arriving afterwards must not resurrect a stale progress label.
+        // After a voice message completes its md5 is in the completion lookup set and its
+        // progress is cleared to null, so a late progress notify arriving afterwards must
+        // not resurrect a stale progress label.
+        val completedVoiceMd5 = "voice-md5-completed"
+        val completedVoiceMd5s = setOf(completedVoiceMd5)
         val completed = voice(progress = null)
 
         // A late notify arrives after completion, carrying a stale progress value.
         val lateNotifyProgress = 60
 
-        // Exercise the production notify/state transition on the completed voice.
-        val resultingProgress = voiceProgressAfterNotify(
+        // Exercise the actual ChatDetailViewModel completion lookup and message-progress
+        // notification decision on the completed voice.
+        val resultingProgress = ChatDetailViewModel.voiceProgressAfterRichMediaNotify(
+            completedVoiceMd5s = completedVoiceMd5s,
+            voiceMd5 = completedVoiceMd5,
             currentProgress = completed.progress,
-            voiceCompleted = true,
             notifyProgress = lateNotifyProgress,
         )
 
@@ -187,17 +191,40 @@ class SendLifecycleSourceTest {
 
     @Test
     fun voiceProgressNotifyBeforeCompletionAppliesNotifyProgress() {
-        // Before completion a notify's progress is applied, so the progress label is shown.
+        // Before completion the voice md5 is absent from the completion lookup set, so a
+        // notify's progress is applied and the progress label is shown.
+        val pendingVoiceMd5 = "voice-md5-pending"
+        val completedVoiceMd5s = emptySet<String>()
         val pending = voice(progress = 0)
 
-        val resultingProgress = voiceProgressAfterNotify(
+        val resultingProgress = ChatDetailViewModel.voiceProgressAfterRichMediaNotify(
+            completedVoiceMd5s = completedVoiceMd5s,
+            voiceMd5 = pendingVoiceMd5,
             currentProgress = pending.progress,
-            voiceCompleted = false,
             notifyProgress = 40,
         )
 
         assertEquals(40, resultingProgress)
         assertEquals(VoiceIdleStatus.Progress(40), voiceIdleStatus(resultingProgress, error = null))
+    }
+
+    @Test
+    fun lateVoiceProgressNotifyCannotRestoreTransferringZeroAfterCompletion() {
+        // Core production scenario: a voice completes send, then a late notify carrying
+        // progress 0 arrives. The actual completion lookup must keep progress null so the
+        // voice does not fall back to a 传输中 0% label.
+        val completedVoiceMd5 = "voice-md5-completed"
+        val completedVoiceMd5s = setOf(completedVoiceMd5)
+
+        val afterCompletion = ChatDetailViewModel.voiceProgressAfterRichMediaNotify(
+            completedVoiceMd5s = completedVoiceMd5s,
+            voiceMd5 = completedVoiceMd5,
+            currentProgress = null,
+            notifyProgress = 0,
+        )
+
+        assertEquals(null, afterCompletion)
+        assertEquals(VoiceIdleStatus.TapToPlay, voiceIdleStatus(afterCompletion, error = null))
     }
 
     @Test
