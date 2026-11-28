@@ -174,6 +174,56 @@ private fun messageBubbleShape(isSelf: Boolean) = RoundedCornerShape(
     bottomStart = MessageBubbleCornerRadius,
 )
 
+internal enum class MessageStatusIndicator {
+    /** The message is being delivered. */
+    SENDING,
+
+    /** Delivery succeeded; a badge is shown for pure-text messages only. */
+    SENT,
+
+    /** Delivery failed. */
+    FAILED,
+
+    /** No status indicator is rendered. */
+    NONE,
+}
+
+internal sealed interface VoiceIdleStatus {
+    data class Progress(val percent: Int) : VoiceIdleStatus
+    data class ErrorLabel(val message: String) : VoiceIdleStatus
+    data object TapToPlay : VoiceIdleStatus
+}
+
+/** True when every content element of the message is text. */
+internal fun isTextOnlyMessage(
+    contents: List<ChatDetailViewModel.MessageContent>,
+): Boolean = contents.isNotEmpty() && contents.all { it is ChatDetailViewModel.MessageContent.Text }
+
+/**
+ * Maps a self message's send status and content shape to the status indicator the
+ * chat bubble renders. The completed "sent" badge is limited to pure-text messages,
+ * so mixed text+media and media-only messages stay badge-free.
+ */
+internal fun messageStatusIndicator(message: ChatDetailViewModel.UiMsg): MessageStatusIndicator = when {
+    message.isSelf && message.status == 1 -> MessageStatusIndicator.SENDING
+    message.isSelf && message.status >= 3 -> MessageStatusIndicator.FAILED
+    message.isSelf && message.status == 2 && isTextOnlyMessage(message.contents) ->
+        MessageStatusIndicator.SENT
+
+    else -> MessageStatusIndicator.NONE
+}
+
+/**
+ * Decides the idle label of a voice message. When a voice message has completed,
+ * its progress is cleared to null so a later notify cannot resurrect a stale
+ * progress value; the label then falls back to the tap-to-play prompt.
+ */
+internal fun voiceIdleStatus(progress: Int?, error: String?): VoiceIdleStatus = when {
+    error != null -> VoiceIdleStatus.ErrorLabel(error)
+    progress != null -> VoiceIdleStatus.Progress(progress)
+    else -> VoiceIdleStatus.TapToPlay
+}
+
 private sealed interface ChatTimelineItem {
     val key: String
 
@@ -1446,8 +1496,6 @@ internal fun MessageBubble(
         it is ChatDetailViewModel.MessageContent.Image ||
                 it is ChatDetailViewModel.MessageContent.Video
     }
-    val isTextOnlyMessage = message.contents.isNotEmpty() &&
-        message.contents.all { it is ChatDetailViewModel.MessageContent.Text }
 
     Row(
         modifier = Modifier
@@ -1456,42 +1504,51 @@ internal fun MessageBubble(
         horizontalArrangement = alignment,
         verticalAlignment = Alignment.Bottom,
     ) {
-        if (message.isSelf && message.status == 1) {
-            CircularProgressIndicator(
-                modifier = Modifier
-                    .padding(end = 4.dp, bottom = 4.dp)
-                    .size(12.dp),
-                strokeWidth = 2.dp,
-            )
-        } else if (message.isSelf && message.status >= 3) {
-            Icon(
-                imageVector = Icons.Default.ErrorOutline,
-                contentDescription = stringResource(R.string.chat_msg_status_failed),
-                tint = MaterialTheme.colorScheme.error,
-                modifier = Modifier
-                    .padding(end = 4.dp, bottom = 4.dp)
-                    .size(14.dp),
-            )
-        } else if (message.isSelf && message.status == 2 && isTextOnlyMessage) {
-            Box(
-                modifier = Modifier
-                    .padding(end = 4.dp, bottom = 4.dp)
-                    .background(
-                        MaterialTheme.colorScheme.surfaceContainerHigh,
-                        RoundedCornerShape(6.dp),
-                    )
-                    .border(
-                        1.dp,
-                        MaterialTheme.colorScheme.outlineVariant,
-                        RoundedCornerShape(6.dp),
-                    )
-                    .padding(horizontal = 4.dp, vertical = 1.dp),
-            ) {
-                Text(
-                    text = stringResource(R.string.chat_msg_status_sent),
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    style = MaterialTheme.typography.labelSmall,
+        when (messageStatusIndicator(message)) {
+            MessageStatusIndicator.SENDING -> {
+                CircularProgressIndicator(
+                    modifier = Modifier
+                        .padding(end = 4.dp, bottom = 4.dp)
+                        .size(12.dp),
+                    strokeWidth = 2.dp,
                 )
+            }
+
+            MessageStatusIndicator.FAILED -> {
+                Icon(
+                    imageVector = Icons.Default.ErrorOutline,
+                    contentDescription = stringResource(R.string.chat_msg_status_failed),
+                    tint = MaterialTheme.colorScheme.error,
+                    modifier = Modifier
+                        .padding(end = 4.dp, bottom = 4.dp)
+                        .size(14.dp),
+                )
+            }
+
+            MessageStatusIndicator.SENT -> {
+                Box(
+                    modifier = Modifier
+                        .padding(end = 4.dp, bottom = 4.dp)
+                        .background(
+                            MaterialTheme.colorScheme.surfaceContainerHigh,
+                            RoundedCornerShape(6.dp),
+                        )
+                        .border(
+                            1.dp,
+                            MaterialTheme.colorScheme.outlineVariant,
+                            RoundedCornerShape(6.dp),
+                        )
+                        .padding(horizontal = 4.dp, vertical = 1.dp),
+                ) {
+                    Text(
+                        text = stringResource(R.string.chat_msg_status_sent),
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        style = MaterialTheme.typography.labelSmall,
+                    )
+                }
+            }
+
+            MessageStatusIndicator.NONE -> {
             }
         }
         Column(
@@ -2372,9 +2429,11 @@ private fun VoiceMessageContent(
         }"
 
         PttPlaybackPhase.Failed -> playbackState?.error ?: stringResource(R.string.chat_voice_play_failed)
-        PttPlaybackPhase.Idle -> playbackState?.error
-            ?: content.progress?.let { stringResource(R.string.chat_voice_progress, it) }
-            ?: stringResource(R.string.chat_voice_tap_to_play)
+        PttPlaybackPhase.Idle -> when (val status = voiceIdleStatus(content.progress, playbackState?.error)) {
+            is VoiceIdleStatus.Progress -> stringResource(R.string.chat_voice_progress, status.percent)
+            is VoiceIdleStatus.ErrorLabel -> status.message
+            is VoiceIdleStatus.TapToPlay -> stringResource(R.string.chat_voice_tap_to_play)
+        }
     }
     val translationLabel = when (translationState?.phase) {
         PttTranslationPhase.Loading -> stringResource(R.string.chat_voice_transcribing)

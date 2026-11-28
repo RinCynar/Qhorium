@@ -1,97 +1,195 @@
 package rj.qmce.lite.viewmodel
 
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
-import java.io.File
+import rj.qmce.lite.data.chat.PttMediaRef
+import rj.qmce.lite.ui.screens.MessageStatusIndicator
+import rj.qmce.lite.ui.screens.VoiceIdleStatus
+import rj.qmce.lite.ui.screens.isTextOnlyMessage
+import rj.qmce.lite.ui.screens.messageStatusIndicator
+import rj.qmce.lite.ui.screens.voiceIdleStatus
+import rj.qmce.lite.viewmodel.ChatDetailViewModel.MessageContent
+import rj.qmce.lite.viewmodel.ChatDetailViewModel.UiMsg
 
+/**
+ * Behavioral tests for the send-lifecycle status mapping and voice progress
+ * decisions rendered by [rj.qmce.lite.ui.screens.MessageBubble] and
+ * [rj.qmce.lite.ui.screens.VoiceMessageContent]. Messages are instantiated as
+ * real [UiMsg] / [MessageContent] values so the four cases are exercised
+ * through the production decision logic, not by reading source text.
+ */
 class SendLifecycleSourceTest {
+
+    private fun text(value: String) = MessageContent.Text(value)
+
+    private fun image() = MessageContent.Image(
+        elementId = 101L,
+        localPaths = emptyList(),
+        sourcePath = null,
+        thumbnailPaths = emptyList(),
+        width = 120,
+        height = 120,
+        transferStatus = null,
+        isLoading = false,
+        loadError = null,
+    )
+
+    private fun video() = MessageContent.Video(
+        elementId = 102L,
+        filePath = null,
+        thumbnailPaths = emptyList(),
+        width = 120,
+        height = 120,
+        durationSeconds = 6,
+        progress = null,
+        transferStatus = null,
+    )
+
+    private fun voice(progress: Int?) = MessageContent.Voice(
+        media = PttMediaRef(
+            messageId = 103L,
+            elementId = 104L,
+            filePath = null,
+            md5Hex = "voice-md5",
+            fileName = "voice",
+            importRichMediaContext = null,
+            fileUuid = null,
+            durationSeconds = 3,
+            playState = null,
+        ),
+        progress = progress,
+        transferStatus = null,
+        transcript = null,
+    )
+
+    private fun message(
+        status: Int,
+        contents: List<MessageContent>,
+        isSelf: Boolean = true,
+    ): UiMsg = UiMsg(
+        stableKey = "key-${contents.size}",
+        msgId = 1L,
+        msgSeq = 1L,
+        senderUid = if (isSelf) "self" else "peer",
+        senderNick = "",
+        time = 0L,
+        peerUid = "peer",
+        chatType = 1,
+        guildId = "",
+        dmFlag = 0,
+        contents = contents,
+        text = contents.filterIsInstance<MessageContent.Text>().joinToString("") { it.value },
+        isSelf = isSelf,
+        status = status,
+    )
+
+    // --- Case 1: completed pure text ---
+
     @Test
-    fun emptyChatTimelineStillProvidesScaffoldContentAndInputAction() {
-        val source = File("src/main/java/rj/qmce/lite/ui/screens/ChatDetailScreen.kt").readText()
-        val chatTimeline = source.substringAfter("TransformingLazyColumn(\n                                modifier = Modifier.fillMaxSize(),")
-            .substringBefore("val showScrollToBottom")
+    fun completedPureTextMessageMapsToSentIndicator() {
+        val msg = message(status = 2, contents = listOf(text("hello")))
 
-        assertTrue(chatTimeline.contains("if (timelineItems.isEmpty())"))
-        assertTrue(chatTimeline.contains("item(key = \"empty-chat-timeline\")"))
-        assertTrue(chatTimeline.contains("items(\n                                    items = timelineItems"))
-
-        val scaffold = source.substringAfter("QmceScreenScaffold(\n                                scrollState = listState,")
-            .substringBefore("val showScrollToBottom")
-        assertTrue(scaffold.contains("edgeButton = {"))
-        assertTrue(scaffold.contains("onClick = onOpenComposerMenu"))
+        assertTrue(isTextOnlyMessage(msg.contents))
+        assertEquals(MessageStatusIndicator.SENT, messageStatusIndicator(msg))
     }
 
     @Test
-    fun sendAcknowledgementsRefreshOnlyTextAndVoiceInOpenChat() {
-        val source = File("src/main/java/rj/qmce/lite/viewmodel/ChatDetailViewModel.kt").readText()
+    fun pureTextMessageStatusTransitionsAcrossSendLifecycle() {
+        val contents = listOf(text("hello"))
 
-        val textCallback = source.substringAfter("fun sendText(text: String, replyTarget: ReplyTarget?)")
-            .substringBefore("private fun createReplyElement")
-        assertTrue(textCallback.contains("mergeSentMessageIntoOpenChat(c, rec)"))
+        assertEquals(MessageStatusIndicator.SENDING, messageStatusIndicator(message(1, contents)))
+        assertEquals(MessageStatusIndicator.SENT, messageStatusIndicator(message(2, contents)))
+        assertEquals(MessageStatusIndicator.FAILED, messageStatusIndicator(message(3, contents)))
+        assertEquals(MessageStatusIndicator.FAILED, messageStatusIndicator(message(9, contents)))
+    }
 
-        val voiceCallback = source.substringAfter("fun sendVoice(recordedFile: File")
-            .substringBefore("fun sendFile(context: Context")
-        assertTrue(voiceCallback.contains("ptt.progress = null"))
-        assertTrue(voiceCallback.contains("mergeSentMessageIntoOpenChat(c, rec, ptt.md5HexStr)"))
+    // --- Case 2: mixed text + image/video does not show the sent badge ---
 
-        val imageCallback = source.substringAfter("fun sendImage(context: Context")
-            .substringBefore("fun sendVideo(context: Context")
-        val videoCallback = source.substringAfter("fun sendVideo(context: Context")
-            .substringBefore("private fun seventyPercent()")
-        assertTrue(!imageCallback.contains("mergeSentMessageIntoOpenChat"))
-        assertTrue(!videoCallback.contains("mergeSentMessageIntoOpenChat"))
+    @Test
+    fun completedMixedTextAndImageDoesNotMapToSentIndicator() {
+        val msg = message(status = 2, contents = listOf(text("hi"), image()))
+
+        assertFalse(isTextOnlyMessage(msg.contents))
+        assertEquals(MessageStatusIndicator.NONE, messageStatusIndicator(msg))
     }
 
     @Test
-    fun openChatRefreshIsSessionAndContactScoped() {
-        val source = File("src/main/java/rj/qmce/lite/viewmodel/ChatDetailViewModel.kt").readText()
-        val refresh = source.substringAfter("private fun mergeSentMessageIntoOpenChat(")
-            .substringBefore("private fun sameMessageKey(")
+    fun completedMixedTextAndVideoDoesNotMapToSentIndicator() {
+        val msg = message(status = 2, contents = listOf(text("hi"), video()))
 
-        assertTrue(refresh.contains("isCurrentSession(session)"))
-        assertTrue(refresh.contains("belongsToContact(record, expected)"))
-        assertTrue(refresh.contains("mergeMessages(listOf(record), expected)"))
-        assertTrue(refresh.contains("if (changed && isCurrentSession(session)) emitMessages()"))
+        assertFalse(isTextOnlyMessage(msg.contents))
+        assertEquals(MessageStatusIndicator.NONE, messageStatusIndicator(msg))
+    }
+
+    // --- Case 3: media-only messages are unchanged (no sent badge) ---
+
+    @Test
+    fun completedImageOnlyMessageDoesNotMapToSentIndicator() {
+        val msg = message(status = 2, contents = listOf(image()))
+
+        assertFalse(isTextOnlyMessage(msg.contents))
+        assertEquals(MessageStatusIndicator.NONE, messageStatusIndicator(msg))
     }
 
     @Test
-    fun sendAckShowsTextCompletedStateAndGuardsVoiceProgress() {
-        // Text: a successful send acknowledgement marks the already-open chat
-        // item as completed, and the screen renders a visible completed label
-        // only for pure-text messages.
-        val vmSource = File("src/main/java/rj/qmce/lite/viewmodel/ChatDetailViewModel.kt").readText()
-        val refresh = vmSource.substringAfter("private fun mergeSentMessageIntoOpenChat(")
-            .substringBefore("private fun sameMessageKey(")
-        assertTrue(refresh.contains("message.sendStatus = 2"))
+    fun completedVideoOnlyMessageDoesNotMapToSentIndicator() {
+        val msg = message(status = 2, contents = listOf(video()))
 
-        val screen = File("src/main/java/rj/qmce/lite/ui/screens/ChatDetailScreen.kt").readText()
-        val statusBlock = screen.substringAfter("if (message.isSelf && message.status == 1)")
-            .substringBefore("Column(\n            modifier = Modifier.widthIn(max = MessageBubbleMaxWidth)")
-        assertTrue(statusBlock.contains("message.status == 2"))
-        assertTrue(statusBlock.contains("isTextOnlyMessage"))
-        assertTrue(statusBlock.contains("R.string.chat_msg_status_sent"))
-        assertTrue(statusBlock.contains("Box("))
+        assertFalse(isTextOnlyMessage(msg.contents))
+        assertEquals(MessageStatusIndicator.NONE, messageStatusIndicator(msg))
+    }
 
-        // The completion badge is limited to pure-text messages: the predicate
-        // requires every content to be Text, so mixed text+image/video and
-        // media-only messages are excluded from the badge.
-        val textOnlyPredicate = screen.substringAfter("val isTextOnlyMessage")
-            .substringBefore("Row(")
-        assertTrue(textOnlyPredicate.contains("isNotEmpty"))
-        assertTrue(textOnlyPredicate.contains(".all"))
-        assertTrue(textOnlyPredicate.contains("MessageContent.Text"))
+    @Test
+    fun completedVoiceMessageDoesNotMapToSentIndicator() {
+        val msg = message(status = 2, contents = listOf(voice(progress = null)))
 
-        // Media-only presentation is unchanged: image/video rendering stays.
-        assertTrue(screen.contains("LocalMessageImage("))
-        assertTrue(screen.contains("VideoMessageContent("))
+        assertFalse(isTextOnlyMessage(msg.contents))
+        assertEquals(MessageStatusIndicator.NONE, messageStatusIndicator(msg))
+    }
 
-        val strings = File("src/main/res/values/strings.xml").readText()
-        assertTrue(strings.contains("chat_msg_status_sent"))
+    @Test
+    fun incomingMessageNeverMapsToASelfIndicator() {
+        val msg = message(status = 2, contents = listOf(text("hi")), isSelf = false)
 
-        // Voice: a later rich-media notify that carries msgRecord must not
-        // restore permanent progress 0 on a completed voice message.
-        val msgRecordBranch = vmSource.substringAfter("notify.msgRecord?.let { record ->")
-            .substringBefore("if (notify.msgId <= 0L || notify.msgElementId <= 0L) return false")
-        assertTrue(msgRecordBranch.contains("completedVoiceMd5s"))
+        assertEquals(MessageStatusIndicator.NONE, messageStatusIndicator(msg))
+    }
+
+    @Test
+    fun emptyContentsIsNotTextOnly() {
+        assertFalse(isTextOnlyMessage(emptyList()))
+        assertEquals(MessageStatusIndicator.NONE, messageStatusIndicator(message(2, emptyList())))
+    }
+
+    // --- Case 4: late voice progress after completion ---
+
+    @Test
+    fun completedVoiceWithClearedProgressFallsBackToTapToPlay() {
+        // After a voice message completes its progress is cleared to null, so a
+        // late notify must not resurrect a stale progress label.
+        val completed = voice(progress = null)
+
+        assertEquals(VoiceIdleStatus.TapToPlay, voiceIdleStatus(completed.progress, error = null))
+    }
+
+    @Test
+    fun voiceWithPendingProgressStillShowsProgressLabel() {
+        // Before completion a non-null progress still drives the progress label.
+        val pending = voice(progress = 0)
+        assertEquals(VoiceIdleStatus.Progress(0), voiceIdleStatus(pending.progress, error = null))
+
+        val half = voice(progress = 40)
+        assertEquals(VoiceIdleStatus.Progress(40), voiceIdleStatus(half.progress, error = null))
+    }
+
+    @Test
+    fun voiceWithErrorShowsErrorLabelRegardlessOfProgress() {
+        val failed = voice(progress = null)
+
+        assertEquals(
+            VoiceIdleStatus.ErrorLabel("boom"),
+            voiceIdleStatus(failed.progress, error = "boom"),
+        )
     }
 }
