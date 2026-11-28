@@ -10,6 +10,7 @@ import rj.qmce.lite.ui.screens.VoiceIdleStatus
 import rj.qmce.lite.ui.screens.isTextOnlyMessage
 import rj.qmce.lite.ui.screens.messageStatusIndicator
 import rj.qmce.lite.ui.screens.voiceIdleStatus
+import rj.qmce.lite.ui.screens.voiceProgressAfterNotify
 import rj.qmce.lite.viewmodel.ChatDetailViewModel.MessageContent
 import rj.qmce.lite.viewmodel.ChatDetailViewModel.UiMsg
 
@@ -166,11 +167,37 @@ class SendLifecycleSourceTest {
 
     @Test
     fun completedVoiceWithClearedProgressFallsBackToTapToPlay() {
-        // After a voice message completes its progress is cleared to null, so a
-        // late notify must not resurrect a stale progress label.
+        // After a voice message completes its progress is cleared to null, so a late
+        // progress notify arriving afterwards must not resurrect a stale progress label.
         val completed = voice(progress = null)
 
-        assertEquals(VoiceIdleStatus.TapToPlay, voiceIdleStatus(completed.progress, error = null))
+        // A late notify arrives after completion, carrying a stale progress value.
+        val lateNotifyProgress = 60
+
+        // Exercise the production notify/state transition on the completed voice.
+        val resultingProgress = voiceProgressAfterNotify(
+            currentProgress = completed.progress,
+            voiceCompleted = true,
+            notifyProgress = lateNotifyProgress,
+        )
+
+        assertEquals(null, resultingProgress)
+        assertEquals(VoiceIdleStatus.TapToPlay, voiceIdleStatus(resultingProgress, error = null))
+    }
+
+    @Test
+    fun voiceProgressNotifyBeforeCompletionAppliesNotifyProgress() {
+        // Before completion a notify's progress is applied, so the progress label is shown.
+        val pending = voice(progress = 0)
+
+        val resultingProgress = voiceProgressAfterNotify(
+            currentProgress = pending.progress,
+            voiceCompleted = false,
+            notifyProgress = 40,
+        )
+
+        assertEquals(40, resultingProgress)
+        assertEquals(VoiceIdleStatus.Progress(40), voiceIdleStatus(resultingProgress, error = null))
     }
 
     @Test
