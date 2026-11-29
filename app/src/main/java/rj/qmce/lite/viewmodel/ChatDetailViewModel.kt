@@ -1843,6 +1843,32 @@ class ChatDetailViewModel(application: Application) : AndroidViewModel(applicati
     private fun belongsToContact(record: MsgRecord, expected: Contact): Boolean =
         record.chatType == expected.chatType && record.peerUid == expected.peerUid
 
+    /**
+     * Derives voice completion from the persisted send status of self-sent voice messages.
+     * A self-sent voice whose send status is SENT (2) has completed its send, so any stale
+     * transfer progress the persisted record carries is cleared and the voice md5 is
+     * registered in the completion lookup. Completion is therefore derived from the same
+     * persisted send-status signal the text sent badge uses, instead of relying only on the
+     * in-memory tracker populated at send time, so a completed voice does not keep showing a
+     * transferring label after a reload or reopen.
+     */
+    private fun applyPersistedSelfSentVoiceCompletion(records: Collection<MsgRecord>) {
+        records.asSequence()
+            .filter { it.senderUin == selfUin && it.sendStatus == 2 }
+            .forEach { record ->
+                record.elements.orEmpty()
+                    .mapNotNull { it.pttElement }
+                    .forEach { voice ->
+                        if (voice.progress == 0) {
+                            voice.progress = null
+                        }
+                        voice.md5HexStr?.takeIf { it.isNotBlank() }?.let {
+                            voiceProgressTracker.markVoiceComplete(it)
+                        }
+                    }
+            }
+    }
+
     private fun mergeMessages(records: Collection<MsgRecord>, expected: Contact): Int =
         synchronized(messageLock) {
             var changed = 0
@@ -1862,6 +1888,7 @@ class ChatDetailViewModel(application: Application) : AndroidViewModel(applicati
                 }
             msgList.sortWith(compareBy<MsgRecord> { it.msgTime }.thenBy { it.msgSeq }
                 .thenBy { it.clientSeq })
+            applyPersistedSelfSentVoiceCompletion(records.filter { belongsToContact(it, expected) })
             changed
         }
 
