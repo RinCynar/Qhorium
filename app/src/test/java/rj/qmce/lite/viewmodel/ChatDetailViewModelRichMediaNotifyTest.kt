@@ -1,18 +1,36 @@
 package rj.qmce.lite.viewmodel
 
 import android.app.Application
+import rj.qmce.lite.ui.screens.MessageStatusIndicator
+import rj.qmce.lite.ui.screens.messageStatusIndicator
 import com.tencent.qqnt.kernel.nativeinterface.FileTransNotifyInfo
 import com.tencent.qqnt.kernel.nativeinterface.MsgElement
 import com.tencent.qqnt.kernel.nativeinterface.MsgRecord
+import com.tencent.qqnt.kernel.nativeinterface.PicElement
 import com.tencent.qqnt.kernel.nativeinterface.PttElement
 import com.tencent.qqnt.kernel.nativeinterface.TextElement
 import com.tencent.qqnt.kernelpublic.nativeinterface.Contact
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
 import java.lang.reflect.Field
 import java.lang.reflect.Method
+
+/**
+ * Test-only simulated Android runtime. The JVM unit-test stub [Application] resolves
+ * every resource lookup to a null string, which makes the production
+ * [ChatDetailViewModel.uiString] path (used by [ChatDetailViewModel.toUiMsg]) throw a
+ * non-null contract violation. This subclass resolves each resource id to a stable
+ * non-null string, so the production completion-registration and rich-media-notify
+ * routes can run on the JVM without a device. It is a test fixture only and does not
+ * touch production behavior.
+ */
+private class ResourceStubApplication : Application() {
+    override fun getString(resId: Int): String = "res:$resId"
+    override fun getString(resId: Int, vararg formatArgs: Any): String = "res:$resId"
+}
 
 /**
  * Drives the actual [ChatDetailViewModel] production completion registration and
@@ -38,7 +56,8 @@ class ChatDetailViewModelRichMediaNotifyTest {
 
     @Before
     fun setUp() {
-        viewModel = ChatDetailViewModel(Application())
+        viewModel = ChatDetailViewModel(ResourceStubApplication())
+        field(viewModel, "selfUin").setLong(viewModel, 1000L)
     }
 
     /** The production completion-registration tracker ChatDetailViewModel owns and uses. */
@@ -91,6 +110,10 @@ class ChatDetailViewModelRichMediaNotifyTest {
 
     private fun voiceProgressOf(record: MsgRecord): Int? =
         record.elements?.firstOrNull()?.pttElement?.progress
+
+    private fun uiMessage(record: MsgRecord): ChatDetailViewModel.UiMsg =
+        method("toUiMsg", MsgRecord::class.java, Long::class.javaObjectType).invoke(viewModel, record, 0L)
+            as ChatDetailViewModel.UiMsg
 
     @Test
     fun completionFollowedByLateVoiceProgressStaysComplete() {
@@ -191,5 +214,56 @@ class ChatDetailViewModelRichMediaNotifyTest {
         applyRichMediaNotify(notify)
 
         assertNull(voiceProgressOf(voice))
+    }
+
+    @Test
+    fun completedPureTextMessageKeepsSentStatusAndTextPresentation() {
+        val record = textRecord(msgId = 7L, withImage = false)
+        mergeSentMessage(record, completedVoiceMd5 = null)
+
+        val message = uiMessage(record)
+        assertEquals(2, message.status)
+        assertTrue(message.text.contains("done"))
+        assertTrue(message.contents.single() is ChatDetailViewModel.MessageContent.Text)
+        assertEquals(MessageStatusIndicator.SENT, messageStatusIndicator(message))
+    }
+
+    @Test
+    fun mixedTextAndMediaHasNoPureTextOnlyBadge() {
+        val message = uiMessage(textRecord(msgId = 8L, withImage = true))
+
+        assertEquals(2, message.contents.size)
+        assertTrue(message.contents[0] is ChatDetailViewModel.MessageContent.Text)
+        assertTrue(message.contents[1] is ChatDetailViewModel.MessageContent.Image)
+        assertEquals(MessageStatusIndicator.NONE, messageStatusIndicator(message.copy(isSelf = true, status = 2)))
+    }
+
+    @Test
+    fun mediaOnlyPresentationRemainsVoiceContentWithoutTextBadge() {
+        val message = uiMessage(voiceRecord(msgId = 9L, elementId = 91L, md5 = "voice-md5-media-only", progress = null))
+
+        assertTrue(message.contents.single() is ChatDetailViewModel.MessageContent.Voice)
+        assertTrue(message.contents.none { it is ChatDetailViewModel.MessageContent.Text })
+        assertEquals(MessageStatusIndicator.NONE, messageStatusIndicator(message.copy(isSelf = true, status = 2)))
+    }
+
+    private fun textRecord(msgId: Long, withImage: Boolean): MsgRecord = MsgRecord().apply {
+        this.msgId = msgId
+        chatType = 1
+        peerUid = "peer"
+        senderUid = "self"
+        senderUin = 1000L
+        sendStatus = 1
+        elements = arrayListOf(MsgElement().apply {
+            elementType = 1
+            elementId = msgId * 10
+            textElement = TextElement().apply { content = "done" }
+        }).apply {
+            if (withImage) add(MsgElement().apply {
+                elementType = 2
+                elementId = msgId * 10 + 1
+                picElement = PicElement()
+            })
+        }
     }
 }

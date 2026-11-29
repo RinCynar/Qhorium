@@ -319,3 +319,24 @@ dependencies {
     testImplementation(libs.junit)
     testImplementation(libs.truth)
 }
+
+// Test-only: prepend the AGP mockable android jar to the unit-test Kotlin compile
+// classpath. In the mockable jar Context.getString is non-final, so the test fixture
+// can override it; in the SDK stub it is final, which blocks the override at compile
+// time. This changes only what the test compiler sees and has no production effect.
+tasks.withType<org.jetbrains.kotlin.gradle.tasks.KotlinCompile>().configureEach {
+    if (name == "compileDebugUnitTestKotlin") {
+        val plugin = project.plugins.findPlugin(com.android.build.gradle.internal.plugins.AppPlugin::class.java)
+            ?: error("AppPlugin not found")
+        val bootMethod = com.android.build.gradle.internal.plugins.BasePlugin::class.java
+            .getDeclaredMethod("getBootClasspathConfig")
+        bootMethod.isAccessible = true
+        val bootConfig = bootMethod.invoke(plugin) as com.android.build.gradle.internal.tasks.factory.BootClasspathConfig
+        val mockableJar = bootConfig.mockableJarArtifact
+        val mockableJarFiles = mockableJar.files.toList()
+        val originalLibraries = libraries.files.toList()
+        libraries.setFrom(mockableJarFiles + originalLibraries)
+    }
+}
+
+
